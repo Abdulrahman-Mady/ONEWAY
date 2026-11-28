@@ -233,7 +233,7 @@ void main() {
       );
       expect(sosCalled, isFalse);
       expect(helpSearch.intent, AIIntentType.placeSearch);
-      expect(helpSearch.replyText, contains('لقيتلك'));
+      expect(helpSearch.replyText, contains('تم العثور على'));
 
       final erDept = await OnewayAIEngine.processQuery(
         null,

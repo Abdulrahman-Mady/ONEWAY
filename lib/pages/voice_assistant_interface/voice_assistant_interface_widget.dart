@@ -67,13 +67,16 @@ class _VoiceAssistantInterfaceWidgetState
   bool _isProcessing = false;
   bool _isSpeaking = false;
   bool _showTextInput = false;
-  bool _conversationMode = true;
+  bool _conversationMode = false;
   bool _micManuallyDisabled = false;
   bool _voiceMuted = false;
   double _soundLevel = 0.0;
   String _liveTranscript = '';
   int _turnCounter = 0;
   Timer? _resumeListenTimer;
+  Timer? _speechEndTimer;
+  bool _queryDispatchedForListen = false;
+  Future<void>? _ttsInitFuture;
 
   @override
   void initState() {
@@ -90,10 +93,10 @@ class _VoiceAssistantInterfaceWidgetState
 
     if (widget.enableSpeechInit) {
       _initSpeech();
-      _initTts();
+      _ttsInitFuture = _initTts();
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final router = GoRouter.maybeOf(context);
       final initialQuery = router
@@ -101,11 +104,17 @@ class _VoiceAssistantInterfaceWidgetState
       if (initialQuery != null && initialQuery.trim().isNotEmpty) {
         _handleQuery(initialQuery.trim());
       } else if (widget.enableAutoGreeting && !_voiceMuted) {
+        if (_ttsInitFuture != null) {
+          try {
+            await _ttsInitFuture!.timeout(const Duration(seconds: 2));
+          } catch (_) {}
+        }
+        if (!mounted || _isListening || _isProcessing || _voiceMuted) return;
         final isEn = _isEn;
         _speak(
           isEn
-              ? 'Welcome to ONEWAY Smart Assistant. How can I help you?'
-              : 'أهلاً بيك في مساعد وان واي الذكي! قولّي أساعدك إزاي النهاردة؟',
+              ? 'Welcome to ONEWAY Smart Assistant. Tap the microphone and tell me how I can help you.'
+              : 'أهلاً بك في مساعد وان واي الذكي. اضغط على زر الميكروفون وتحدث بما تريد.',
           isEnglish: isEn,
         );
       }
@@ -129,6 +138,30 @@ class _VoiceAssistantInterfaceWidgetState
   void _cancelPendingResume() {
     _resumeListenTimer?.cancel();
     _resumeListenTimer = null;
+    _speechEndTimer?.cancel();
+    _speechEndTimer = null;
+  }
+
+  /// Finalizes active speech recognition immediately once the user finishes
+  /// talking or taps the mic, guaranteeing single-dispatch execution.
+  Future<void> _finalizeSpeechAndExecute(String rawTranscript) async {
+    _speechEndTimer?.cancel();
+    _speechEndTimer = null;
+    if (_queryDispatchedForListen) return;
+    final captured = rawTranscript.trim();
+    _queryDispatchedForListen = true;
+    try {
+      await _speech.stop();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isListening = false;
+        _soundLevel = 0.0;
+      });
+    }
+    if (captured.isNotEmpty) {
+      await _handleQuery(captured);
+    }
   }
 
   /// Opens the mic ONCE after TTS finishes speaking, strictly respecting the
@@ -175,16 +208,7 @@ class _VoiceAssistantInterfaceWidgetState
         onStatus: (val) {
           if (val == 'done' || val == 'notListening') {
             if (mounted && _isListening) {
-              final captured = _liveTranscript.trim();
-              setState(() {
-                _isListening = false;
-                _soundLevel = 0.0;
-              });
-              if (captured.isNotEmpty) {
-                _handleQuery(captured);
-              }
-              // When silence/timeout occurs with no speech, settle calmly into
-              // idle ready state — NEVER bounce/re-open the mic in a loop.
+              _finalizeSpeechAndExecute(_liveTranscript);
             }
           }
         },
@@ -200,45 +224,57 @@ class _VoiceAssistantInterfaceWidgetState
       await _flutterTts.setLanguage('en-US');
       return;
     }
-    // Prefer an authentic Egyptian Arabic voice (ar-EG) when available on device.
+    // Use clear Modern Standard Arabic (ar / ar-XA / ar-SA) instead of ar-EG,
+    // which has noticeably clearer pronunciation on Android/iOS TTS engines.
     try {
       final voices = await _flutterTts.getVoices;
       if (voices is List) {
-        Map<String, String>? bestEgVoice;
+        Map<String, String>? bestStandardVoice;
+        int bestScore = -1;
         for (final raw in voices) {
           if (raw is Map) {
             final locale = (raw['locale'] ?? '').toString();
             final name = (raw['name'] ?? '').toString();
             final normLocale = locale.toLowerCase().replaceAll('_', '-');
-            if (normLocale.startsWith('ar-eg') && name.isNotEmpty) {
-              bestEgVoice = {'name': name, 'locale': locale};
-              if (name.toLowerCase().contains('network') ||
-                  name.toLowerCase().contains('salma') ||
-                  name.toLowerCase().contains('shakir')) {
-                break;
-              }
+            final normName = name.toLowerCase();
+            if (!normLocale.startsWith('ar') || name.isEmpty) continue;
+            // Skip robotic Egyptian dialect voices
+            if (normLocale.startsWith('ar-eg')) continue;
+
+            var score = 10;
+            if (normLocale == 'ar' ||
+                normLocale == 'ar-xa' ||
+                normLocale == 'ar-sa' ||
+                normLocale == 'ar-001') {
+              score += 30;
+            }
+            if (normName.contains('local')) score += 15;
+            if (normName.contains('network') || normName.contains('neural')) {
+              score += 10;
+            }
+            if (normName.contains('ar-xa-x-')) score += 20;
+            if (score > bestScore) {
+              bestScore = score;
+              bestStandardVoice = {'name': name, 'locale': locale};
             }
           }
         }
-        if (bestEgVoice != null) {
-          await _flutterTts.setVoice(bestEgVoice);
+        if (bestStandardVoice != null) {
+          await _flutterTts.setVoice(bestStandardVoice);
           return;
         }
       }
     } catch (_) {}
 
-    try {
-      final hasArEgDash = await _flutterTts.isLanguageAvailable('ar-EG');
-      if (hasArEgDash == true) {
-        await _flutterTts.setLanguage('ar-EG');
-        return;
-      }
-      final hasArEgUnderscore = await _flutterTts.isLanguageAvailable('ar_EG');
-      if (hasArEgUnderscore == true) {
-        await _flutterTts.setLanguage('ar_EG');
-        return;
-      }
-    } catch (_) {}
+    for (final lang in const ['ar-SA', 'ar-XA', 'ar']) {
+      try {
+        final available = await _flutterTts.isLanguageAvailable(lang);
+        if (available == true) {
+          await _flutterTts.setLanguage(lang);
+          return;
+        }
+      } catch (_) {}
+    }
 
     await _flutterTts.setLanguage('ar');
   }
@@ -246,34 +282,43 @@ class _VoiceAssistantInterfaceWidgetState
   String _prepareSpokenText(String text, {required bool useEnglish}) {
     var clean = text
         .replaceAll(RegExp(r'https?://\S+'), '')
+        .replaceAll(
+          RegExp(
+            r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]',
+            unicode: true,
+          ),
+          '',
+        )
         .replaceAll('*', '')
         .replaceAll('#', '')
-        .replaceAll('🚨', '')
-        .replaceAll('📍', '')
-        .replaceAll('✅', '')
-        .replaceAll('❌', '')
-        .replaceAll('⚠️', '')
-        .replaceAll('1️⃣', 'أولاً: ')
-        .replaceAll('2️⃣', 'ثانياً: ')
-        .replaceAll('•', '،')
+        .replaceAll('«', '')
+        .replaceAll('»', '')
+        .replaceAll('—', '، ')
+        .replaceAll('•', '، ')
+        .replaceAll('\n', '، ')
         .trim();
 
     if (!useEnglish) {
       clean = clean
           .replaceAll(RegExp(r'\bONEWAY\b', caseSensitive: false), 'وان واي')
-          .replaceAll(RegExp(r'\bGPS\b', caseSensitive: false), 'جي بي إس')
-          .replaceAll(RegExp(r'\bSOS\b', caseSensitive: false), 'استغاثة طوارئ')
-          .replaceAll(RegExp(r'\bRamp\b', caseSensitive: false), 'رامب')
+          .replaceAll(RegExp(r'\bGPS\b', caseSensitive: false), 'الموقع الجغرافي')
+          .replaceAll(RegExp(r'\bSOS\b', caseSensitive: false), 'نداء الطوارئ')
+          .replaceAll(RegExp(r'\bRamp\b', caseSensitive: false), 'منحدر')
           .replaceAll(RegExp(r'\bLRT\b', caseSensitive: false), 'القطار الكهربائي')
-          .replaceAll('%', ' في المية ');
+          .replaceAll('%', ' بالمئة ')
+          .replaceAll(' كم', ' كيلومتر');
     }
 
-    return clean.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return clean
+        .replaceAll(RegExp(r'[،,]{2,}'), '، ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   Future<void> _initTts() async {
     try {
       await _configureTtsLocale(useEnglish: _session.isEnglish);
+      await _flutterTts.setVolume(1.0);
       await _flutterTts.setSpeechRate(_session.ttsRate);
       await _flutterTts.setPitch(1.0);
       _flutterTts.setCompletionHandler(() {
@@ -411,12 +456,12 @@ class _VoiceAssistantInterfaceWidgetState
             action.type == AssistantActionType.goBack ||
             action.type == AssistantActionType.openPlace ||
             action.type == AssistantActionType.openReport) {
-          // Speak first, then navigate cleanly without permanently disabling hands-free mode.
+          // Speak brief confirmation and navigate immediately
           final wasHandsFree = _conversationMode;
           _conversationMode = false;
           _cancelPendingResume();
           _speak(response.spokenText, isEnglish: response.isEnglish);
-          Future.delayed(const Duration(milliseconds: 1100), () async {
+          Future.delayed(const Duration(milliseconds: 650), () async {
             if (!mounted) return;
             await _runAction(action);
             if (mounted && wasHandsFree) {
@@ -550,6 +595,7 @@ class _VoiceAssistantInterfaceWidgetState
     }
     setState(() {
       _micManuallyDisabled = false;
+      _queryDispatchedForListen = false;
       _isListening = true;
       _liveTranscript = '';
       _soundLevel = 0.2;
@@ -557,19 +603,17 @@ class _VoiceAssistantInterfaceWidgetState
     try {
       await _speech.listen(
         listenOptions: stt.SpeechListenOptions(
-          localeId: _isEn ? 'en_US' : 'ar_EG',
-          // Wait patiently for the user to start and finish speaking
-          listenFor: const Duration(seconds: 60),
-          pauseFor: const Duration(seconds: 10),
+          localeId: _isEn ? 'en_US' : 'ar_SA',
+          // Snappy end-of-speech detection: execute right after user finishes talking
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 2),
           partialResults: true,
           enableHapticFeedback: true,
           contextualPhrases: const [
             'ONEWAY',
             'وان واي',
             'منحدر',
-            'رامب',
             'مصعد',
-            'أسانسير',
             'حمام مجهز',
             'استغاثة',
             'صاحب مكان',
@@ -585,19 +629,23 @@ class _VoiceAssistantInterfaceWidgetState
         },
         onResult: (result) {
           if (!mounted) return;
+          final words = result.recognizedWords;
           setState(() {
-            _liveTranscript = result.recognizedWords;
+            _liveTranscript = words;
             if (_showTextInput) {
-              _textController.text = result.recognizedWords;
+              _textController.text = words;
             }
           });
-          if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
-            _speech.stop();
-            setState(() {
-              _isListening = false;
-              _soundLevel = 0.0;
+          if (result.finalResult && words.trim().isNotEmpty) {
+            _finalizeSpeechAndExecute(words);
+          } else if (words.trim().isNotEmpty) {
+            // Auto-submit promptly if user pauses for ~1.8s after finishing sentence
+            _speechEndTimer?.cancel();
+            _speechEndTimer = Timer(const Duration(milliseconds: 1850), () {
+              if (mounted && _isListening && _liveTranscript.trim().isNotEmpty) {
+                _finalizeSpeechAndExecute(_liveTranscript);
+              }
             });
-            _handleQuery(result.recognizedWords.trim());
           }
         },
       );
@@ -634,33 +682,20 @@ class _VoiceAssistantInterfaceWidgetState
     if (_isListening) {
       final captured = _liveTranscript.trim();
       if (captured.isNotEmpty) {
-        // User finished speaking and tapped stop: process what they said.
-        _cancelPendingResume();
-        try {
-          await _speech.stop();
-        } catch (_) {}
-        if (mounted) {
-          setState(() {
-            _isListening = false;
-            _soundLevel = 0.0;
-          });
-        }
-        _handleQuery(captured);
+        // User finished talking and tapped mic: stop listening & execute immediately.
+        await _finalizeSpeechAndExecute(captured);
       } else {
-        // User explicitly closed the mic: stay silent & off until tapped again.
+        // User closed mic without speaking: stay quiet & idle.
         await _disableMicAndPauseAssistant();
       }
     } else if (_isSpeaking) {
-      // Tapping mic while assistant is speaking pauses/stops it completely
-      // until the user taps the mic again to re-enable.
-      await _disableMicAndPauseAssistant();
+      // User tapped mic while assistant was speaking: stop speaking immediately
+      // and start listening for the user's command right away!
+      await _stopSpeaking();
+      await _startListening(userInitiated: true);
     } else {
-      // User explicitly tapped mic to activate it again.
-      setState(() {
-        _micManuallyDisabled = false;
-        _conversationMode = true;
-      });
-      _session.conversationMode = true;
+      // Single-turn voice command: listen, answer & execute, then stay quiet until tapped again.
+      setState(() => _micManuallyDisabled = false);
       await _startListening(userInitiated: true);
     }
   }
@@ -852,8 +887,8 @@ class _VoiceAssistantInterfaceWidgetState
             query: isEn ? 'WhatsApp support' : 'واتساب الدعم',
           ),
           (
-            label: isEn ? 'Where am I right now?' : 'أنا فين دلوقتي؟ (فحص GPS)',
-            query: isEn ? 'Where am I?' : 'أنا فين دلوقتي؟',
+            label: isEn ? 'Where am I right now?' : 'أين أنا الآن؟ (تحديد الموقع)',
+            query: isEn ? 'Where am I?' : 'أين موقعي الآن؟',
           ),
         ],
       ),

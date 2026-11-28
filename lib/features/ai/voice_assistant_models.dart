@@ -195,8 +195,8 @@ class AssistantSession {
     this.mobilityType,
     this.userLat,
     this.userLng,
-    this.ttsRate = 0.5,
-    this.conversationMode = true,
+    this.ttsRate = 0.45,
+    this.conversationMode = false,
   });
 
   String localeCode;

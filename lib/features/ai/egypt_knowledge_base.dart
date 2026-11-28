@@ -112,14 +112,14 @@ class EgyptKnowledgeBase {
         normalizedQuery.contains('ارقام مهمه') ||
         normalizedQuery.contains('hotlines') ||
         normalizedQuery.contains('emergency numbers')) {
-      const replyAr = 'اتفضل أهم الأرقام الرسمية والخطوط الساخنة في مصر:\n'
+      const replyAr = 'إليك أهم الأرقام الرسمية والخطوط الساخنة في مصر:\n'
           '• الإسعاف: 123\n'
           '• شرطة النجدة: 122\n'
-          '• المطافئ: 180\n'
+          '• الحماية المدنية والمطافئ: 180\n'
           '• المجلس القومي للأشخاص ذوي الإعاقة: 16736\n'
           '• وزارة التضامن الاجتماعي: 16439\n'
           '• شكاوى مجلس الوزراء: 16528\n'
-          'دوس على أي زرار تحت عشان تتصل على طول.';
+          'اضغط على أي زر بالأسفل للاتصال مباشرة.';
       const replyEn = 'Here are the official hotlines in Egypt:\n'
           '• Ambulance: 123\n'
           '• Police: 122\n'
@@ -133,7 +133,7 @@ class EgyptKnowledgeBase {
         replyText: isEnglish ? replyEn : replyAr,
         spokenText: isEnglish
             ? 'Official Egyptian hotlines: Ambulance 123, Police 122, Disability Council 16736, and Ministry of Social Solidarity 16439.'
-            : 'أهم الأرقام الرسمية في مصر: الإسعاف 123، والنجدة 122، والمجلس القومي لذوي الإعاقة 16736، ووزارة التضامن 16439. تقدر تدوس على أي رقم وتتصل فوراً.',
+            : 'أهم الأرقام الرسمية في مصر: الإسعاف 123، والنجدة 122، والمجلس القومي لذوي الإعاقة 16736، ووزارة التضامن 16439. يمكنك الضغط على أي رقم للاتصال فوراً.',
         quickActions: hotlines
             .map(
               (h) => AssistantAction(
@@ -176,8 +176,8 @@ class EgyptKnowledgeBase {
       );
 
       final replyAr = wantsCall
-          ? 'حاضر، بفتحلك الاتصال بـ ${hotline.nameAr} على رقم ${hotline.number} دلوقتي.\n${hotline.descriptionAr}'
-          : 'رقم ${hotline.nameAr} هو: ${hotline.number}.\n${hotline.descriptionAr}\nدوس على الزرار اللي تحت للاتصال على طول.';
+          ? 'حسناً، جاري الاتصال بـ ${hotline.nameAr} على الرقم ${hotline.number} الآن.\n${hotline.descriptionAr}'
+          : 'رقم ${hotline.nameAr} هو: ${hotline.number}.\n${hotline.descriptionAr}\nاضغط على الزر بالأسفل للاتصال مباشرة.';
       final replyEn = wantsCall
           ? 'Opening dialer for ${hotline.nameEn} (${hotline.number}).\n${hotline.descriptionEn}'
           : '${hotline.nameEn} hotline is ${hotline.number}.\n${hotline.descriptionEn}';
@@ -192,7 +192,7 @@ class EgyptKnowledgeBase {
                 ? 'Dialing ${hotline.nameEn} at ${hotline.number}.'
                 : '${hotline.nameEn} number is ${hotline.number}. ${hotline.descriptionEn}')
             : (wantsCall
-                ? 'حاضر، بتصل بـ ${hotline.nameAr} على رقم ${hotline.number}.'
+                ? 'جاري الاتصال بـ ${hotline.nameAr} على الرقم ${hotline.number}.'
                 : 'رقم ${hotline.nameAr} هو ${hotline.number}. ${hotline.descriptionAr}'),
         primaryAction: wantsCall ? callAction : null,
         quickActions: [
@@ -253,7 +253,7 @@ class EgyptKnowledgeBase {
         replyText: isEnglish ? en : ar,
         spokenText: isEnglish
             ? 'To get Egypt\'s Integrated Services Card: first book the medical exam online, attend with your ID and reports, then complete the functional assessment at the Ministry of Social Solidarity office. You can also call 16439.'
-            : 'عشان تستخرج بطاقة الخدمات المتكاملة: أول خطوة تحجز الكشف الطبي المميكن أونلاين، وتروح بالبطاقة والتقارير الطبية، وبعد ما يتقبل بتكمل التقييم الوظيفي في مكتب التأهيل التابع لوزارة التضامن. ولو محتاج أي استفسار كلّم الخط الساخن 16439.',
+            : 'لاستخراج بطاقة الخدمات المتكاملة: احجز الكشف الطبي المميكن عبر الإنترنت، ثم توجه بالبطاقة والتقارير الطبية، وبعد القبول أكمل التقييم الوظيفي في مكتب التأهيل بوزارة التضامن. للاستفسار اتصل على 16439.',
         quickActions: const [
           AssistantAction(
             type: AssistantActionType.openUrl,
@@ -318,7 +318,7 @@ class EgyptKnowledgeBase {
         replyText: isEnglish ? en : ar,
         spokenText: isEnglish
             ? 'For an adapted vehicle in Egypt, you need a valid Integrated Services Card, then book a special medical exam through the Specialized Medical Councils before applying at Traffic and Customs.'
-            : 'عشان تقدم على عربية مجهزة في مصر، لازم يكون معاك بطاقة خدمات متكاملة سارية، وبعدها تحجز كشف طبي خاص بالسيارات المجهزة في المجالس الطبية المتخصصة قبل ما تقدم في المرور والجمارك.',
+            : 'للتقديم على سيارة مجهزة في مصر، يجب وجود بطاقة خدمات متكاملة سارية، ثم حجز كشف طبي خاص بالسيارات المجهزة في المجالس الطبية المتخصصة قبل التقديم في المرور والجمارك.',
         quickActions: const [
           AssistantAction(
             type: AssistantActionType.navigate,
@@ -373,7 +373,7 @@ class EgyptKnowledgeBase {
         replyText: isEnglish ? en : ar,
         spokenText: isEnglish
             ? 'Under Egypt Law 10 of 2018, public buildings must meet accessibility standards, workplaces have a 5 percent employment quota plus one paid reduced work hour daily. You can report violations at 16736.'
-            : 'قانون 10 لسنة 2018 بيضمنلك الإتاحة الهندسية زي الرامب والأسانسير في المنشآت العامة، ونسبة 5 في المية تعيين، وساعة تخفيض يومياً مدفوعة الأجر. ولو قابلتك أي مخالفة تقدر تبلغ المجلس القومي على 16736.',
+            : 'يضمن قانون رقم 10 لسنة 2018 الإتاحة الهندسية مثل المنحدرات والمصاعد في المنشآت العامة، ونسبة خمسة بالمئة للتعيين، وتخفيض ساعة عمل يومياً مدفوعة الأجر. ويمكن الإبلاغ عن أي مخالفة عبر المجلس القومي على الرقم 16736.',
         quickActions: const [
           AssistantAction(
             type: AssistantActionType.callPhone,
@@ -424,7 +424,7 @@ class EgyptKnowledgeBase {
         replyText: isEnglish ? en : ar,
         spokenText: isEnglish
             ? 'Cairo Metro Line 3, the LRT, and Bashtil Station are equipped with elevators and ramps, and Integrated Services Card holders get reduced fares.'
-            : 'الخط التالت للمترو والقطار الكهربائي ومحطة بشتيل مجهزين بأسانسيرات ومنحدرات للكراسي، ومع بطاقة الخدمات المتكاملة ليك تخفيض على التذاكر والاشتراكات.',
+            : 'الخط الثالث لمترو الأنفاق والقطار الكهربائي ومحطة بشتيل مجهزة بالمصاعد والمنحدرات للكراسي المتحركة، كما يمنح حاملو بطاقة الخدمات المتكاملة تخفيضات على التذاكر والاشتراكات.',
         quickActions: const [
           AssistantAction(
             type: AssistantActionType.navigate,

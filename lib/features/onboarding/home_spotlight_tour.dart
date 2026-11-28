@@ -140,9 +140,24 @@ class _HomeSpotlightTourOverlayState extends State<HomeSpotlightTourOverlay>
   Future<void> _initTts() async {
     try {
       final tts = FlutterTts();
-      await tts.setSpeechRate(0.48);
+      await tts.setVolume(1.0);
+      await tts.setSpeechRate(0.45);
       await tts.setPitch(1.0);
-      await tts.setLanguage(widget.isEnglish ? 'en-US' : 'ar-EG');
+      if (widget.isEnglish) {
+        await tts.setLanguage('en-US');
+      } else {
+        var langSet = false;
+        for (final lang in const ['ar-SA', 'ar-XA', 'ar']) {
+          try {
+            if (await tts.isLanguageAvailable(lang) == true) {
+              await tts.setLanguage(lang);
+              langSet = true;
+              break;
+            }
+          } catch (_) {}
+        }
+        if (!langSet) await tts.setLanguage('ar');
+      }
       tts.setCompletionHandler(() {
         if (mounted) setState(() => _isSpeaking = false);
       });

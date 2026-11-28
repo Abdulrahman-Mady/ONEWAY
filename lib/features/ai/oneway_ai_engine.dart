@@ -136,7 +136,7 @@ class OnewayAIEngine {
         intent: AIIntentType.generalInfo,
         replyText: isEn
             ? 'I am listening! Tell me what you need.'
-            : 'سامعك يا فندم! قولّي محتاج إيه وأنا معاك.',
+            : 'أنا أستمع إليك، تفضل وأخبرني بما تريد.',
         isEnglish: isEn,
       );
     }
@@ -268,7 +268,7 @@ class OnewayAIEngine {
         intent: AIIntentType.generalInfo,
         replyText: isEn
             ? 'We have not started yet! Ask me about accessible places, your rights, or app controls.'
-            : 'لسه ما بدأناش محادثة! اسألني عن أي مكان مجهز أو تحكم بالتطبيق أو حقوقك في مصر.',
+            : 'لم نبدأ المحادثة بعد. اسألني عن أي مكان مهيأ، أو تحكم بالتطبيق، أو حقوقك في مصر.',
         isEnglish: isEn,
       );
     }
@@ -377,7 +377,7 @@ class OnewayAIEngine {
     if (emergency.success) {
       final locLineAr = emergency.mapsUrl != null
           ? '\nرابط موقعك المرفق:\n${emergency.mapsUrl}'
-          : '\n(مقدرتش أحدد موقعك تلقائياً — يا ريت تبلّغ مرافقك بمكانك.)';
+          : '\n(تعذر تحديد موقعك تلقائياً — يرجى إبلاغ مرافقك بمكانك.)';
       final locLineEn = emergency.mapsUrl != null
           ? '\nAttached map link:\n${emergency.mapsUrl}'
           : '\n(GPS location was unavailable — please tell your companion where you are.)';
@@ -389,7 +389,7 @@ class OnewayAIEngine {
             : '🚨 ${emergency.message}$locLineAr',
         spokenText: isEn
             ? 'Emergency SOS draft opened for ${emergency.contactName ?? "your companion"}. Please press send to deliver the alert.'
-            : 'فتحتلك رسالة الاستغاثة للمرافق ${emergency.contactName ?? ""} ومعاها موقعك. دوس إرسال دلوقتي عشان توصله فوراً.',
+            : 'تم فتح رسالة الاستغاثة للمرافق ${emergency.contactName ?? ""} مع موقعك الجغرافي. اضغط إرسال الآن لتصل إليه فوراً.',
         emergencyResult: emergency,
         quickActions: [
           if (emergency.phone != null && emergency.phone!.isNotEmpty)
@@ -485,7 +485,7 @@ class OnewayAIEngine {
         intent: AIIntentType.appControl,
         replyText: isEn
             ? 'Font size increased for easier reading!'
-            : 'من عنيا! كبّرتلك حجم الخط في التطبيق عشان القراية تبقى أوضح وأريح.',
+            : 'تم تكبير حجم الخط في التطبيق لتكون القراءة أوضح وأسهل.',
         primaryAction: const AssistantAction(
           type: AssistantActionType.changeSetting,
           labelAr: 'تكبير الخط',
@@ -712,7 +712,7 @@ class OnewayAIEngine {
       session.localeCode = 'ar';
       return AIResponse(
         intent: AIIntentType.appControl,
-        replyText: 'أحلى مسا! حوّلتلك التطبيق والمساعد الصوتي للعربي باللهجة المصرية.',
+        replyText: 'تم تحويل التطبيق والمساعد الصوتي إلى اللغة العربية.',
         primaryAction: const AssistantAction(
           type: AssistantActionType.changeSetting,
           labelAr: 'التحويل للعربية',
@@ -738,7 +738,7 @@ class OnewayAIEngine {
         intent: AIIntentType.appControl,
         replyText: isEn
             ? 'Got it — I will speak a bit slower now.'
-            : 'حاضر، هتكلم بشكل أبطأ وأوضح دلوقتي.',
+            : 'تم إبطاء سرعة الصوت الآن ليكون النطق أوضح.',
         primaryAction: AssistantAction(
           type: AssistantActionType.changeSetting,
           labelAr: 'إبطاء سرعة الكلام',
@@ -758,7 +758,7 @@ class OnewayAIEngine {
         intent: AIIntentType.appControl,
         replyText: isEn
             ? 'Got it — I will speak faster now.'
-            : 'تمام، هتكلم بسرعة أكبر دلوقتي.',
+            : 'تم تسريع الصوت الآن.',
         primaryAction: AssistantAction(
           type: AssistantActionType.changeSetting,
           labelAr: 'تسريع الكلام',
@@ -843,10 +843,10 @@ class OnewayAIEngine {
         replyText: disable
             ? (isEn
                 ? 'Auto-listen paused. Tap the mic whenever you want to speak.'
-                : 'تم إيقاف الاستماع التلقائي. اضغط على المايك وقت ما تحب تتكلم.')
+                : 'تم إيقاف الاستماع التلقائي. اضغط على الميكروفون عندما ترغب في التحدث.')
             : (isEn
                 ? 'Hands-free conversation mode enabled!'
-                : 'تم تفعيل وضع المحادثة المستمرة بدون استخدام اليدين!'),
+                : 'تم تفعيل وضع الاستماع التلقائي بنجاح.'),
         primaryAction: AssistantAction(
           type: AssistantActionType.changeSetting,
           labelAr: disable ? 'إيقاف الاستماع التلقائي' : 'تفعيل الاستماع التلقائي',
@@ -1176,6 +1176,9 @@ class OnewayAIEngine {
     // Where am I? (Honest GPS check)
     if (any([
       'انا فين',
+      'اين انا',
+      'اين موقعي',
+      'موقعي الحالي',
       'موقعي فين',
       'فين موقعي',
       'فين انا',
@@ -1190,7 +1193,7 @@ class OnewayAIEngine {
           intent: AIIntentType.userData,
           replyText: isEn
               ? 'I could not read your GPS location right now. Please enable Location Services and grant permission.'
-              : 'مش قادر أحدد موقعك بالـ GPS دلوقتي. تأكد بس إنك مشغّل خدمة الموقع ومدّي الإذن للتطبيق.',
+              : 'تعذر تحديد موقعك الجغرافي حالياً. يرجى تفعيل خدمة الموقع ومنح الإذن للتطبيق.',
           quickActions: const [
             AssistantAction(
               type: AssistantActionType.navigate,
@@ -1210,10 +1213,10 @@ class OnewayAIEngine {
         intent: AIIntentType.userData,
         replyText: isEn
             ? 'Your current GPS coordinates are:\n$lat, $lng\nYou can open your exact pin on Maps or find accessible places nearby.'
-            : 'إحداثيات موقعك دلوقتي على الـ GPS هي:\n$lat, $lng\nتقدر تفتح مكانك على الخريطة أو تقولي أدورلك على أقرب الأماكن المجهزة حواليك.',
+            : 'إحداثيات موقعك الجغرافي الحالية هي:\n$lat, $lng\nيمكنك عرض موقعك على الخريطة أو البحث عن أقرب الأماكن المهيأة حولك.',
         spokenText: isEn
             ? 'Your GPS location has been detected. You can view it on Google Maps or search for nearby accessible places.'
-            : 'حددت موقعك بالجي بي إس تمام. تقدر تفتحه على الخريطة أو تقولي أشوفلك أقرب الأماكن المجهزة حواليك.',
+            : 'تم تحديد موقعك الجغرافي بنجاح. يمكنك عرضه على الخريطة أو طلب البحث عن أقرب الأماكن المهيأة حولك.',
         quickActions: [
           AssistantAction(
             type: AssistantActionType.openUrl,
@@ -1328,7 +1331,7 @@ class OnewayAIEngine {
           intent: AIIntentType.userData,
           replyText: isEn
               ? 'Your favorites list is currently empty. Search for a place and say "save the first one to favorites"!'
-              : 'لسه ما ضفتش أي مكان في المفضلة. دوّر على أي مكان يعجبك وقولّي «احفظ الأول في المفضلة»!',
+              : 'قائمة المفضلة لديك فارغة حالياً. ابحث عن أي مكان ثم قل احفظ الأول في المفضلة.',
           quickActions: const [
             AssistantAction(
               type: AssistantActionType.navigate,
@@ -1346,10 +1349,10 @@ class OnewayAIEngine {
         intent: AIIntentType.userData,
         replyText: isEn
             ? 'You have ${favs.length} saved place(s) in Favorites:\n$topNames'
-            : 'عندك ${favs.length} مكان محفوظ في المفضلة:\n$topNames',
+            : 'لديك ${favs.length} أماكن محفوظة في المفضلة:\n$topNames',
         spokenText: isEn
             ? 'You have ${favs.length} favorites, including ${favs.take(3).map((e) => e.placeName).join(", ")}.'
-            : 'عندك ${favs.length} أماكن محفوظة في المفضلة، من ضمنهم ${favs.take(3).map((e) => e.placeName).join("، ")}.',
+            : 'لديك ${favs.length} أماكن محفوظة في المفضلة، منها ${favs.take(3).map((e) => e.placeName).join("، ")}.',
         quickActions: const [
           AssistantAction(
             type: AssistantActionType.navigate,
@@ -1379,7 +1382,7 @@ class OnewayAIEngine {
           intent: AIIntentType.userData,
           replyText: isEn
               ? 'You have not submitted any barrier reports yet. Say "report a barrier" anytime to help the community.'
-              : 'لسه ما بعتّش أي بلاغات عوائق. لو قابلك عائق في أي مكان مسجّل في التطبيق قولّي «أبلغ عن عائق» فوراً.',
+              : 'لم ترسل أي بلاغات عوائق بعد. إذا واجهت عائقاً في أي مكان مسجل قل أبلغ عن عائق.',
           quickActions: const [
             AssistantAction(
               type: AssistantActionType.navigate,
@@ -1400,10 +1403,10 @@ class OnewayAIEngine {
         intent: AIIntentType.userData,
         replyText: isEn
             ? 'You have ${reports.length} barrier report(s):\n$lines'
-            : 'عندك ${reports.length} بلاغ متسجل:\n$lines',
+            : 'لديك ${reports.length} بلاغات مسجلة:\n$lines',
         spokenText: isEn
             ? 'You have ${reports.length} barrier reports submitted.'
-            : 'عندك ${reports.length} بلاغات متسجلة على حسابك.',
+            : 'لديك ${reports.length} بلاغات مسجلة على حسابك.',
         quickActions: const [
           AssistantAction(
             type: AssistantActionType.navigate,
@@ -1598,7 +1601,7 @@ class OnewayAIEngine {
           replyText: isEn ? en : ar,
           spokenText: isEn
               ? '${p1.name} scores ${c1.scorePercent} percent, while ${p2.name} scores ${c2.scorePercent} percent. ${winner.name} is the stronger match for you.'
-              : '${p1.name} نسبته ${c1.scorePercent} في المية، و${p2.name} نسبته ${c2.scorePercent} في المية. الأنسب لك هو ${winner.name}.',
+              : '${p1.name} نسبته ${c1.scorePercent} بالمئة، و${p2.name} نسبته ${c2.scorePercent} بالمئة. الأنسب لك هو ${winner.name}.',
           places: [p1, p2],
           placeMatches: [
             PlaceMatch(place: p1, compatibility: c1),
@@ -1782,7 +1785,7 @@ class OnewayAIEngine {
         '${target.openingHours.isNotEmpty ? "\n• Hours: ${target.openingHours}" : ""}';
 
     String spokenFeatAr(bool has, bool val) =>
-        !has ? 'لسه مش متحدد' : (val ? 'متوفر' : 'مش متوفر');
+        !has ? 'غير محدد بعد' : (val ? 'متوفر' : 'غير متوفر');
     String spokenFeatEn(bool has, bool val) =>
         !has ? 'not confirmed yet' : (val ? 'available' : 'not available');
 
@@ -1790,7 +1793,7 @@ class OnewayAIEngine {
     final spokenHoursPrefixAr = asksHours
         ? (target.openingHours.isNotEmpty
             ? 'مواعيد عمل ${target.name} هي ${target.openingHours}. '
-            : 'مواعيد عمل ${target.name} لسه مش متسجلة. ')
+            : 'مواعيد عمل ${target.name} غير مسجلة بعد. ')
         : '';
 
     final shouldAutoOpen = any(['افتح المكان', 'افتح تفاصيل', 'open place', 'open details']);
@@ -1808,7 +1811,7 @@ class OnewayAIEngine {
       replyText: isEn ? replyEn : replyAr,
       spokenText: isEn
           ? '${target.name} has a ${compat.scorePercent} percent accessibility match (${target.isGenuinelyVerified ? "field verified" : "awaiting field audit"}). Ramp is ${spokenFeatEn(f.hasRamp(), f.ramp)}, elevator is ${spokenFeatEn(f.hasSuitableElevator(), f.suitableElevator)}, and restroom is ${spokenFeatEn(f.hasAccessibleRestroom(), f.accessibleRestroom)}.'
-          : '$spokenHoursPrefixAr${target.name} نسبة ملاءمته ليك ${compat.scorePercent} في المية، وهو ${target.isGenuinelyVerified ? "متراجع ميدانياً" : "لسه مستني فحص ميداني"}. الرامب ${spokenFeatAr(f.hasRamp(), f.ramp)}، والأسانسير ${spokenFeatAr(f.hasSuitableElevator(), f.suitableElevator)}، والحمام المجهز ${spokenFeatAr(f.hasAccessibleRestroom(), f.accessibleRestroom)}.',
+          : '$spokenHoursPrefixAr${target.name} بنسبة ملاءمة ${compat.scorePercent} بالمئة، وهو ${target.isGenuinelyVerified ? "موثق ميدانياً" : "بانتظار الفحص الميداني"}. المنحدر ${spokenFeatAr(f.hasRamp(), f.ramp)}، والمصعد ${spokenFeatAr(f.hasSuitableElevator(), f.suitableElevator)}، والحمام المجهز ${spokenFeatAr(f.hasAccessibleRestroom(), f.accessibleRestroom)}.',
       places: [target],
       placeMatches: [PlaceMatch(place: target, compatibility: compat)],
       primaryAction: shouldAutoOpen ? openAction : null,
@@ -2111,8 +2114,8 @@ class OnewayAIEngine {
       return nav(
         route: isDashboard ? 'BusinessAdminDashboard' : 'BusinessRegistration',
         ar: isDashboard
-            ? 'حاضر! بفتحلك لوحة صاحب المكان عشان تشوف مكانك وتعدّل بياناته...'
-            : 'حاضر! بفتحلك صفحة تسجيل مكانك كصاحب نشاط في وان واي...',
+            ? 'جاري فتح لوحة صاحب المكان لعرض وتعديل بيانات مكانك.'
+            : 'جاري فتح صفحة تسجيل مكانك كصاحب نشاط في وان واي.',
         en: isDashboard
             ? 'Opening the Place Owner Portal...'
             : 'Opening Place Owner Registration...',
@@ -2199,10 +2202,10 @@ class OnewayAIEngine {
         intent: AIIntentType.generalInfo,
         replyText: isEn
             ? 'Welcome! I am the ONEWAY smart voice assistant. I can find accessible places near you, start directions, call places, adjust app settings (font, contrast, dark mode, language), answer Egypt disability rights questions, or trigger SOS. What would you like to do?'
-            : 'أهلاً بيك يا فندم! أنا مساعد ONEWAY الذكي باللهجة المصرية. أقدر أشوفلك أقرب الأماكن المجهزة حواليك، أفتحلك الاتجاهات أو أتصل بالمكان، أظبطلك إعدادات التطبيق بالصوت (تكبير الخط، التباين العالي، الوضع الليلي)، أجاوبك عن حقوقك وبطاقة الخدمات المتكاملة، وأساعدك في الطوارئ. تحب نبدأ بإيه؟',
+            : 'أهلاً بك في مساعد وان واي الذكي. يمكنني البحث عن أقرب الأماكن المهيأة، فتح الاتجاهات، الاتصال بالمكان، ضبط إعدادات التطبيق بالصوت، الإجابة عن حقوقك وبطاقة الخدمات المتكاملة، ومساعدتك في الطوارئ. كيف أساعدك الآن؟',
         spokenText: isEn
             ? 'Welcome! I am the ONEWAY assistant. Ask me to find accessible places, navigate the app, change accessibility settings, or check your rights in Egypt.'
-            : 'أهلاً بيك في مساعد وان واي! قولّي تحب أدورلك على مكان مجهز، ولا أظبطلك إعدادات التطبيق، ولا تسألني عن حقوقك في مصر؟',
+            : 'أهلاً بك في مساعد وان واي الذكي. يمكنك أن تطلب البحث عن مكان مهيأ، أو فتح أي صفحة، أو ضبط إعدادات التطبيق.',
         followUpSuggestions: isEn
             ? const [
                 'Nearest hospital with ramp',
@@ -2230,7 +2233,7 @@ class OnewayAIEngine {
         intent: AIIntentType.generalInfo,
         replyText: isEn
             ? 'Doing great and ready to help you move barrier-free! What do you need right now?'
-            : 'الحمد لله تمام وجاهز أساعدك في أي حاجة! تحب أدور لك على مكان مجهز أو أنفذ لك أمر في التطبيق؟',
+            : 'أنا بخير وجاهز لمساعدتك دائماً. ما الذي تبحث عنه الآن؟',
         isEnglish: isEn,
       );
     }
@@ -2305,7 +2308,7 @@ class OnewayAIEngine {
         intent: AIIntentType.generalInfo,
         replyText: isEn
             ? 'You are very welcome! I am always here whenever you need anything.'
-            : 'العفو يا فندم، تحت أمرك في أي وقت! لو احتجت أي حاجة تانية أنا سامعك.',
+            : 'العفو، يسعدني مساعدتك في أي وقت.',
         isEnglish: isEn,
       );
     }
@@ -2315,7 +2318,7 @@ class OnewayAIEngine {
         intent: AIIntentType.generalInfo,
         replyText: isEn
             ? 'Goodbye! Wishing you a smooth, barrier-free day.'
-            : 'مع ألف سلامة! يومك جميل وسهل ومن غير أي عوائق بإذن الله.',
+            : 'مع السلامة، أتمنى لك يوماً سهلاً وخالياً من العوائق.',
         isEnglish: isEn,
       );
     }
@@ -2324,13 +2327,13 @@ class OnewayAIEngine {
       final now = DateTime.now();
       final hour = now.hour % 12 == 0 ? 12 : now.hour % 12;
       final minute = now.minute.toString().padLeft(2, '0');
-      final periodAr = now.hour < 12 ? 'الصبح' : 'مساءً';
+      final periodAr = now.hour < 12 ? 'صباحاً' : 'مساءً';
       final periodEn = now.hour < 12 ? 'AM' : 'PM';
       return AIResponse(
         intent: AIIntentType.generalInfo,
         replyText: isEn
             ? 'It is currently $hour:$minute $periodEn.'
-            : 'الساعة دلوقتي $hour:$minute $periodAr.',
+            : 'الساعة الآن $hour:$minute $periodAr.',
         isEnglish: isEn,
       );
     }
@@ -2680,7 +2683,7 @@ class OnewayAIEngine {
           intent: AIIntentType.generalInfo,
           replyText: isEn
               ? 'No places are registered yet. You can suggest an accessible place or register your own venue!'
-              : 'لسه مفيش أماكن متسجلة حالياً. تقدر تقترح مكان مهيأ من الشاشة الرئيسية أو تسجّل مكانك لو إنت صاحب النشاط!',
+              : 'لا توجد أماكن مسجلة حالياً. يمكنك اقتراح مكان مهيأ أو تسجيل مكانك إذا كنت صاحب نشاط.',
           quickActions: const [
             AssistantAction(
               type: AssistantActionType.navigate,
@@ -2894,18 +2897,24 @@ class OnewayAIEngine {
           .take(4)
           .toList();
 
+      final countAr = exactMatches.length == 1
+          ? 'مكان واحد مناسب'
+          : exactMatches.length == 2
+              ? 'مكانين مناسبين'
+              : '${exactMatches.length} أماكن مناسبة';
+
       final sb = StringBuffer();
       if (exactMatches.isNotEmpty) {
         sb.writeln(
           isEn
               ? 'Found ${exactMatches.length} accessible place(s) matching your request:'
-              : 'لقيتلك ${exactMatches.length} مكان مناسب لطلبك:',
+              : 'تم العثور على $countAr لطلبك:',
         );
       } else {
         sb.writeln(
           isEn
               ? 'No exact match for all filters, so here are the best accessible places available:'
-              : 'ملقيتش مكان مطابق لكل الشروط بالظبط، بس دي أحسن الأماكن المجهزة المتاحة دلوقتي:',
+              : 'لم يتم العثور على مكان يطابق جميع الشروط، ولكن إليك أفضل الأماكن المهيأة المتاحة حالياً:',
         );
       }
 
@@ -2925,8 +2934,8 @@ class OnewayAIEngine {
       final topPlace = finalMatches.first.place;
       final topDist = finalMatches.first.formattedDistance(isEnglish: isEn);
       final spokenAr = exactMatches.isNotEmpty
-          ? 'لقيتلك ${exactMatches.length} أماكن مناسبة. أحسنهم ${topPlace.name} في ${topPlace.city}${topDist != null ? "، $topDist" : ""}، ونسبة ملاءمته ليك ${finalMatches.first.compatibility.scorePercent} في المية. تحب أوديك ليه على الخريطة ولا أفتحلك تفاصيله؟'
-          : 'أقرب اقتراح متاح دلوقتي هو ${topPlace.name} في ${topPlace.city} بنسبة ملاءمة ${finalMatches.first.compatibility.scorePercent} في المية.';
+          ? 'تم العثور على $countAr. أفضلها ${topPlace.name} في ${topPlace.city}${topDist != null ? "، $topDist" : ""}، بنسبة ملاءمة ${finalMatches.first.compatibility.scorePercent} بالمئة.'
+          : 'أقرب اقتراح متاح حالياً هو ${topPlace.name} في ${topPlace.city} بنسبة ملاءمة ${finalMatches.first.compatibility.scorePercent} بالمئة.';
       final spokenEn = exactMatches.isNotEmpty
           ? 'I found ${exactMatches.length} matching places. Top match is ${topPlace.name} in ${topPlace.city}, with ${finalMatches.first.compatibility.scorePercent} percent compatibility. Would you like directions or details?'
           : 'Here are the top accessible places available, starting with ${topPlace.name} at ${finalMatches.first.compatibility.scorePercent} percent compatibility.';
