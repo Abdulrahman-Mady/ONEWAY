@@ -16,10 +16,9 @@ subprojects {
                     jvmTarget = project.hasProperty("android") && project.android.compileOptions.targetCompatibility.isCompatibleWith(JavaVersion.VERSION_1_8) ? project.android.compileOptions.targetCompatibility.toString() : "1.8"
                 }
             }
-            if (project.hasProperty("android")) {
+            if (project.hasProperty("android") && project.android.hasProperty("kotlinOptions")) {
                 project.android.kotlinOptions {
-                    // Kotlin 2.2 no longer accepts language/API levels below
-                    // 1.8, which some older plugins still explicitly request.
+                    // Kotlin 2.3 no longer accepts language/API levels below 1.8
                     def minimumSupportedVersion = org.gradle.util.GradleVersion.version("1.8")
                     if (languageVersion != null &&
                             org.gradle.util.GradleVersion.version(languageVersion) < minimumSupportedVersion) {
