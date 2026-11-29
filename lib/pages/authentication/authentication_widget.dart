@@ -615,8 +615,16 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
-                onPressed: () =>
-                    context.pushNamed(ForgotPasswordWidget.routeName),
+                onPressed: () {
+                  final typedEmail =
+                      _model.emailInputTextController?.text.trim() ?? '';
+                  context.pushNamed(
+                    ForgotPasswordWidget.routeName,
+                    queryParameters: {
+                      if (typedEmail.isNotEmpty) 'email': typedEmail,
+                    },
+                  );
+                },
                 child: Text(
                   S.t(context, 'نسيت كلمة المرور؟', 'Forgot Password?'),
                   style: theme.labelLarge.copyWith(

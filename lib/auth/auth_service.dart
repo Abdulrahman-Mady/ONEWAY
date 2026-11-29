@@ -158,18 +158,29 @@ class AuthService {
     );
   }
 
-  /// Send password reset email
+  /// Send password reset email directly via Firebase Auth with Arabic template
+  /// and proper exception propagation (never swallowing FirebaseAuthException).
   Future<AuthResult> sendPasswordResetEmail({
     required BuildContext context,
     required String email,
   }) async {
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
+      return AuthResult.failure(message: 'يرجى إدخال بريد إلكتروني صحيح');
+    }
     try {
-      await _authManager.resetPassword(email: email, context: context);
-      return AuthResult.success(message: 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني');
+      await _firebaseAuth.setLanguageCode('ar');
+      await _firebaseAuth.sendPasswordResetEmail(email: cleanEmail);
+      return AuthResult.success(
+        message:
+            'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني ($cleanEmail). تحقق من البريد الوارد أو مجلد الرسائل غير المرغوب فيها (Spam).',
+      );
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(message: _getErrorMessage(e.code));
     } catch (e) {
-      return AuthResult.failure(message: 'حدث خطأ غير متوقع: $e');
+      return AuthResult.failure(
+        message: 'تعذر إرسال رابط إعادة تعيين كلمة المرور. تحقق من اتصالك بالإنترنت وحاول مجدداً.',
+      );
     }
   }
 

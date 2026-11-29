@@ -135,6 +135,7 @@ class BusinessRegistrationService {
 
       final coreCompatibleData = <String, dynamic>{
         ...businessData,
+        'verificationStatus': 'pending',
         if (data.description != null && data.description!.trim().isNotEmpty)
           'description': data.description!.trim(),
         if (data.address != null && data.address!.trim().isNotEmpty)
@@ -181,6 +182,16 @@ class BusinessRegistrationService {
           'claimed_existing_place_id': data.claimedExistingPlaceId!.trim(),
       };
 
+      final minimalFallbackData = <String, dynamic>{
+        ...businessData,
+        'verificationStatus': 'pending',
+        if (data.description != null && data.description!.trim().isNotEmpty)
+          'description': data.description!.trim(),
+        if (data.address != null && data.address!.trim().isNotEmpty)
+          'address': data.address!.trim(),
+        if (data.location != null) 'location': data.location,
+      };
+
       DocumentReference<Map<String, dynamic>> docRef;
       try {
         docRef = await _businessesCollection
@@ -188,10 +199,21 @@ class BusinessRegistrationService {
             .timeout(const Duration(seconds: 15));
       } on FirebaseException catch (e) {
         if (e.code == 'permission-denied') {
-          // Graceful fallback if older deployed rules restrict newly added keys
-          docRef = await _businessesCollection
-              .add(coreCompatibleData)
-              .timeout(const Duration(seconds: 15));
+          // Graceful fallback 1: core fields if older deployed rules restrict newly added keys
+          try {
+            docRef = await _businessesCollection
+                .add(coreCompatibleData)
+                .timeout(const Duration(seconds: 15));
+          } on FirebaseException catch (e2) {
+            if (e2.code == 'permission-denied') {
+              // Graceful fallback 2: minimal required schema for legacy rules
+              docRef = await _businessesCollection
+                  .add(minimalFallbackData)
+                  .timeout(const Duration(seconds: 15));
+            } else {
+              rethrow;
+            }
+          }
         } else {
           rethrow;
         }

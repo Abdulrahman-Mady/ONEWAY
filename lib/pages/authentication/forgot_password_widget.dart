@@ -1,8 +1,9 @@
-import '/auth/auth_service.dart'
-    show AuthService;
+import 'dart:async';
+
+import '/auth/auth_service.dart' show AuthService;
 import '/components/button/button_widget.dart';
-import '/flutter_flow/flutter_flow_theme.dart'
-    show FlutterFlowTheme;
+import '/core/constants/profile_options.dart';
+import '/flutter_flow/flutter_flow_theme.dart' show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
@@ -32,6 +33,8 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget>
 
   bool _isLoading = false;
   bool _emailSent = false;
+  int _resendCooldownSec = 0;
+  Timer? _cooldownTimer;
 
   @override
   void initState() {
@@ -56,11 +59,38 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget>
       ),
     );
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = GoRouterState.of(context);
+      final prefillEmail = state.uri.queryParameters['email']?.trim() ?? '';
+      if (prefillEmail.isNotEmpty && _emailController.text.trim().isEmpty) {
+        _emailController.text = prefillEmail;
+      }
+    });
+
     _animationController.forward();
+  }
+
+  void _startResendCooldown() {
+    _cooldownTimer?.cancel();
+    setState(() => _resendCooldownSec = 60);
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCooldownSec <= 1) {
+        timer.cancel();
+        setState(() => _resendCooldownSec = 0);
+      } else {
+        setState(() => _resendCooldownSec--);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _animationController.dispose();
     _emailController.dispose();
     _emailFocusNode.dispose();
@@ -101,7 +131,7 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget>
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: IconButton(
-                            onPressed: () => context.pop(),
+                            onPressed: () => context.safePop(),
                             icon: Icon(
                               Icons.arrow_forward_rounded,
                               color: theme.primaryText,
@@ -274,31 +304,45 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget>
         ),
         const SizedBox(height: 12),
         Text(
-          'أرسلنا رابط إعادة تعيين كلمة المرور إلى\n${_maskEmail(_emailController.text)}',
+          'أرسلنا رابط إعادة تعيين كلمة المرور إلى\n${_maskEmail(_emailController.text)}\n\nافتح البريد الوارد (أو مجلد الرسائل غير المرغوب فيها Spam) واضغط على الرابط لاختيار كلمة مرور جديدة.',
           style: theme.bodyLarge.copyWith(
-            fontSize: 16,
+            fontSize: 15,
             color: theme.secondaryText,
             height: 1.6,
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 12),
+        Text(
+          'ملاحظة: إذا كنت قد سجّلت سابقاً بحساب Google يمكنك أيضاً الدخول مباشرة بزر «متابعة مع Google».',
+          style: theme.bodySmall.copyWith(
+            fontSize: 12.5,
+            color: theme.tertiaryText,
+            height: 1.5,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 28),
         ButtonWidget(
           content: 'العودة لتسجيل الدخول',
           variant: 'primary',
           size: 'large',
           fullWidth: true,
-          onPressed: () => context.pushNamed(AuthenticationWidget.routeName),
+          onPressed: () => context.goNamed(AuthenticationWidget.routeName),
         ),
         const SizedBox(height: 12),
         TextButton(
-          onPressed: _resendEmail,
+          onPressed: _isLoading || _resendCooldownSec > 0 ? null : _resendEmail,
           child: Text(
-            'إعادة إرسال الرابط',
+            _resendCooldownSec > 0
+                ? 'إعادة إرسال الرابط بعد ($_resendCooldownSec ث)'
+                : 'إعادة إرسال الرابط',
             style: theme.labelLarge.copyWith(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: theme.primary,
+              color: _resendCooldownSec > 0
+                  ? theme.secondaryText
+                  : theme.primary,
             ),
           ),
         ),
@@ -315,7 +359,7 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget>
           style: theme.bodyMedium.copyWith(fontSize: 14, color: theme.secondaryText),
         ),
         TextButton(
-          onPressed: () => context.pushNamed(AuthenticationWidget.routeName),
+          onPressed: () => context.goNamed(AuthenticationWidget.routeName),
           child: Text(
             'تسجيل الدخول',
             style: theme.labelLarge.copyWith(
@@ -330,22 +374,47 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget>
   }
 
   Future<void> _handleSubmit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_formKey.currentState != null && !_formKey.currentState!.validate()) {
+      return;
+    }
+    final cleanEmail = _emailController.text.trim();
+    if (!ProfileOptions.isValidEmail(cleanEmail)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('يرجى إدخال بريد إلكتروني صحيح'),
+          backgroundColor: FlutterFlowTheme.of(context).error,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
 
     final result = await AuthService.instance.sendPasswordResetEmail(
       context: context,
-      email: _emailController.text.trim(),
+      email: cleanEmail,
     );
 
     if (!mounted) return;
     setState(() {
       _isLoading = false;
-      _emailSent = result.success;
+      if (result.success) {
+        _emailSent = true;
+      }
     });
 
-    if (!result.success && mounted) {
+    if (result.success) {
+      _startResendCooldown();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message ??
+                'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني',
+          ),
+          backgroundColor: FlutterFlowTheme.of(context).success,
+        ),
+      );
+    } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.message ?? 'فشل إرسال رابط إعادة التعيين'),
@@ -356,16 +425,11 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget>
   }
 
   Future<void> _resendEmail() async {
-    setState(() {
-      _emailSent = false;
-      _isLoading = true;
-    });
-
     await _handleSubmit();
   }
 
   bool _isValidEmail(String email) {
-    return RegExp(r'^[\w.+-]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
+    return ProfileOptions.isValidEmail(email);
   }
 
   String _maskEmail(String email) {

@@ -39,7 +39,10 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
   bool _sendingEmail = false;
   bool _checkingEmail = false;
   bool _sendingSms = false;
+  bool _savingPhoneOnly = false;
   bool _verifyingSms = false;
+  bool _phoneSaved = false;
+  String? _smsUnavailableNotice;
   String? _verificationId;
   int _emailCooldownSec = 0;
   int _smsCooldownSec = 0;
@@ -252,6 +255,21 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
           backgroundColor: FlutterFlowTheme.of(context).success,
         ),
       );
+    } else if (result.smsProviderUnavailable) {
+      setState(() {
+        _phoneSaved = true;
+        _smsUnavailableNotice = result.message;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message ??
+                'تم حفظ رقم هاتفك في حسابك. تأكيد البريد الإلكتروني يكفي لتفعيل الحساب.',
+          ),
+          backgroundColor: FlutterFlowTheme.of(context).primary,
+          duration: const Duration(seconds: 6),
+        ),
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -261,6 +279,38 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
         ),
       );
     }
+  }
+
+  Future<void> _savePhoneOnly() async {
+    if (_savingPhoneOnly) return;
+    final rawPhone = _phoneCtrl.text.trim();
+    if (!ProfileOptions.isValidEgyptianPhone(rawPhone)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('أدخل رقم هاتف مصري صحيح (مثال: 010xxxxxxxx)'),
+          backgroundColor: FlutterFlowTheme.of(context).error,
+        ),
+      );
+      return;
+    }
+    setState(() => _savingPhoneOnly = true);
+    final result = await VerificationService.instance.savePhoneNumberOnly(rawPhone);
+    if (!mounted) return;
+    setState(() {
+      _savingPhoneOnly = false;
+      if (result.success) _phoneSaved = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.message ??
+              (result.success ? 'تم حفظ رقم الهاتف بنجاح ✓' : 'تعذر حفظ رقم الهاتف'),
+        ),
+        backgroundColor: result.success
+            ? FlutterFlowTheme.of(context).success
+            : FlutterFlowTheme.of(context).error,
+      ),
+    );
   }
 
   Future<void> _verifySmsOtp() async {
@@ -339,7 +389,7 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
     final email = AuthService.instance.currentUserEmail;
 
     return PopScope(
-      canPop: false,
+      canPop: _canProceed,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -431,6 +481,19 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
   }
 
   Widget _buildHeader(FlutterFlowTheme theme) {
+    final verifiedViaProvider =
+        VerificationService.instance.isSignedInWithVerifiedProvider;
+    final headerTitle = _canProceed
+        ? (verifiedViaProvider
+            ? 'تم تأكيد البريد الإلكتروني تلقائياً ✓'
+            : 'تم تأكيد البريد الإلكتروني بنجاح ✓')
+        : 'تأكيد البريد الإلكتروني (إلزامي لتفعيل الحساب)';
+    final headerSubtitle = _canProceed
+        ? (verifiedViaProvider
+            ? 'تم التحقق من بريدك الإلكتروني تلقائياً عبر حساب Google. يمكنك المتابعة إلى التطبيق مباشرة.'
+            : 'تم التحقق من بريدك الإلكتروني عبر رابط التفعيل. يمكنك الآن المتابعة واستخدام التطبيق.')
+        : 'أرسلنا رابط التفعيل إلى بريدك الإلكتروني. افتح الرسالة (وتحقق من مجلد Spam) واضغط على الرابط لتأكيد حسابك والمتابعة.';
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -461,9 +524,7 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _canProceed
-                      ? 'تم تأكيد البريد الإلكتروني بنجاح ✓'
-                      : 'تأكيد البريد الإلكتروني (إلزامي لتفعيل الحساب)',
+                  headerTitle,
                   style: theme.titleMedium.copyWith(
                     fontWeight: FontWeight.w800,
                     color: theme.primaryText,
@@ -471,7 +532,7 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'أرسلنا رابط التفعيل إلى بريدك الإلكتروني. افتح الرسالة واضغط على الرابط لتأكيد حسابك والمتابعة.',
+                  headerSubtitle,
                   style: theme.bodySmall.copyWith(
                     color: theme.secondaryText,
                     height: 1.5,
@@ -631,7 +692,7 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'تأكيد رقم الهاتف برسالة SMS',
+                      'رقم الهاتف (اختياري)',
                       style: theme.titleSmall.copyWith(
                         fontWeight: FontWeight.w800,
                         color: theme.primaryText,
@@ -643,7 +704,7 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
                           ? (_phoneCtrl.text.trim().isNotEmpty
                               ? _phoneCtrl.text.trim()
                               : AuthService.instance.currentPhoneNumber)
-                          : 'إرسال رمز تأكيد (OTP) مكوّن من 6 أرقام',
+                          : 'احفظ رقمك المصري أو أكّده برسالة SMS (اختياري)',
                       style: theme.bodySmall.copyWith(
                         color: theme.secondaryText,
                       ),
@@ -652,7 +713,26 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
                 ),
               ),
               if (_phoneVerified)
-                _VerifiedPill(theme: theme),
+                _VerifiedPill(theme: theme)
+              else if (_phoneSaved)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    'محفوظ ✓',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: theme.primary,
+                    ),
+                  ),
+                ),
             ],
           ),
           if (!_phoneVerified) ...[
@@ -660,7 +740,7 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
             TextField(
               controller: _phoneCtrl,
               keyboardType: TextInputType.phone,
-              enabled: !_sendingSms && !_verifyingSms,
+              enabled: !_sendingSms && !_verifyingSms && !_savingPhoneOnly,
               decoration: InputDecoration(
                 labelText: 'رقم الهاتف المصري',
                 hintText: '010xxxxxxxx',
@@ -671,24 +751,69 @@ class _VerifyAccountWidgetState extends State<VerifyAccountWidget>
               ),
             ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _sendingSms || _smsCooldownSec > 0
-                  ? null
-                  : () => _sendPhoneSms(isResend: _verificationId != null),
-              icon: _sendingSms
+            FilledButton.tonalIcon(
+              onPressed: _savingPhoneOnly ? null : _savePhoneOnly,
+              icon: _savingPhoneOnly
                   ? const SizedBox.square(
                       dimension: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.sms_rounded, size: 18),
-              label: Text(
-                _smsCooldownSec > 0
-                    ? 'إعادة إرسال رسالة SMS بعد ($_smsCooldownSec ث)'
-                    : _verificationId != null
-                        ? 'إعادة إرسال كود SMS'
-                        : 'إرسال رسالة كود التأكيد (SMS)',
-              ),
+                  : const Icon(Icons.save_outlined, size: 18),
+              label: const Text('حفظ رقم الهاتف في الحساب'),
             ),
+            if (_smsUnavailableNotice != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: theme.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: theme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _smsUnavailableNotice!,
+                        style: theme.bodySmall.copyWith(
+                          color: theme.primaryText,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _sendingSms || _smsCooldownSec > 0
+                    ? null
+                    : () => _sendPhoneSms(isResend: _verificationId != null),
+                icon: _sendingSms
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sms_rounded, size: 18),
+                label: Text(
+                  _smsCooldownSec > 0
+                      ? 'إعادة إرسال رسالة SMS بعد ($_smsCooldownSec ث)'
+                      : _verificationId != null
+                          ? 'إعادة إرسال كود SMS'
+                          : 'تأكيد برمز SMS (اختياري)',
+                ),
+              ),
+            ],
             if (_verificationId != null) ...[
               const SizedBox(height: 14),
               TextField(

@@ -40,6 +40,7 @@ class VerificationService {
         );
       }
 
+      await _firebaseAuth.setLanguageCode('ar');
       await user.sendEmailVerification();
       return VerificationResult.success(
         message:
@@ -135,6 +136,7 @@ class VerificationService {
         );
       }
 
+      await _firebaseAuth.setLanguageCode('ar');
       final completer = Completer<VerificationResult>();
 
       await _firebaseAuth.verifyPhoneNumber(
@@ -155,7 +157,10 @@ class VerificationService {
           } on FirebaseAuthException catch (e) {
             if (!completer.isCompleted) {
               completer.complete(
-                VerificationResult.failure(message: _getErrorMessage(e.code)),
+                VerificationResult.failure(
+                  message: _getErrorMessage(e.code),
+                  smsProviderUnavailable: _isSmsProviderUnavailable(e.code),
+                ),
               );
             }
           } catch (e) {
@@ -170,7 +175,10 @@ class VerificationService {
           debugPrint('Phone verification failed (${e.code}): ${e.message}');
           if (!completer.isCompleted) {
             completer.complete(
-              VerificationResult.failure(message: _getErrorMessage(e.code)),
+              VerificationResult.failure(
+                message: _getErrorMessage(e.code),
+                smsProviderUnavailable: _isSmsProviderUnavailable(e.code),
+              ),
             );
           }
         },
@@ -446,21 +454,77 @@ class VerificationService {
     return formatted;
   }
 
+  /// Returns true if the current Firebase Auth session was signed in via a
+  /// trusted OAuth provider (Google / Apple) whose email is pre-verified.
+  bool get isSignedInWithVerifiedProvider {
+    try {
+      final fbUser = _firebaseAuth.currentUser;
+      if (fbUser == null) return false;
+      return fbUser.providerData.any(
+        (p) => p.providerId == 'google.com' || p.providerId == 'apple.com',
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Saves a validated Egyptian phone number directly to the user's Firestore
+  /// profile without requiring paid Firebase SMS OTP.
+  Future<VerificationResult> savePhoneNumberOnly(String rawPhone) async {
+    final trimmed = rawPhone.trim();
+    if (!ProfileOptions.isValidEgyptianPhone(trimmed)) {
+      return VerificationResult.failure(
+        message: 'أدخل رقم هاتف مصري صحيح (مثال: 010xxxxxxxx)',
+      );
+    }
+    final user = _firebaseAuth.currentUser;
+    if (user == null || user.isAnonymous) {
+      return VerificationResult.failure(message: 'يجب تسجيل الدخول أولاً');
+    }
+    final localPhone = ProfileOptions.normalizeEgyptianPhone(trimmed);
+    try {
+      await UsersRecord.collection.doc(user.uid).update({
+        'phone_number': localPhone,
+        'updated_time': FieldValue.serverTimestamp(),
+      });
+      currentUserDocument = await UsersRecord.getDocumentOnce(
+        UsersRecord.collection.doc(user.uid),
+      );
+      return VerificationResult.success(
+        message: 'تم حفظ رقم هاتفك ($localPhone) في حسابك بنجاح ✓',
+      );
+    } catch (e) {
+      return VerificationResult.failure(
+        message: 'تعذر حفظ رقم الهاتف حالياً: $e',
+      );
+    }
+  }
+
+  bool _isSmsProviderUnavailable(String code) {
+    return code == 'operation-not-allowed' ||
+        code == 'billing-not-enabled' ||
+        code == 'app-not-authorized' ||
+        code == 'captcha-check-failed' ||
+        code == 'missing-client-identifier';
+  }
+
   String _getErrorMessage(String code) {
     switch (code) {
       case 'invalid-phone-number':
         return 'رقم الهاتف غير صالح. تأكد من كتابته بصيغة صحيحة مثل 010xxxxxxxx';
       case 'missing-phone-number':
         return 'رقم الهاتف مطلوب';
+      case 'operation-not-allowed':
+        return 'خدمة رسائل SMS غير مفعّلة حالياً في إعدادات Firebase. تم حفظ رقم هاتفك في حسابك، وتأكيد البريد الإلكتروني يكفي لتفعيل الحساب بالكامل.';
       case 'quota-exceeded':
       case 'too-many-requests':
-        return 'تم إرسال طلبات كثيرة خلال وقت قصير. يرجى الانتظار قليلاً أو التأكيد بالوسيلة الأخرى.';
+        return 'تم إرسال طلبات كثيرة خلال وقت قصير. يرجى الانتظار قليلاً أو التأكيد عبر البريد الإلكتروني.';
       case 'captcha-check-failed':
       case 'app-not-authorized':
       case 'missing-client-identifier':
-        return 'تحقق الأمان لرسائل SMS يتطلب تفعيل بصمات SHA-1/SHA-256 وخطة الرسائل في Firebase Console. يمكنك تأكيد البريد الإلكتروني فوراً كبديل.';
+        return 'تم حفظ رقم هاتفك في حسابك. خدمة رسائل SMS تتطلب تفعيل بصمات SHA-1/SHA-256 في Firebase Console — وتأكيد البريد الإلكتروني يكفي تماماً.';
       case 'billing-not-enabled':
-        return 'إرسال رسائل SMS الحقيقية في Firebase يتطلب تفعيل باقة Blaze في الكونسول. يمكنك تأكيد حسابك عبر رسالة البريد الإلكتروني مجاناً الآن.';
+        return 'تم حفظ رقم هاتفك في حسابك. إرسال رسائل SMS عبر Firebase يتطلب باقة Blaze — وتأكيد البريد الإلكتروني يكفي لتفعيل الحساب مجاناً.';
       case 'credential-already-in-use':
       case 'phone-number-already-exists':
         return 'رقم الهاتف هذا مرتبط بحساب آخر بالفعل';
@@ -481,11 +545,13 @@ class VerificationResult {
   final bool success;
   final String? message;
   final String? otpCode;
+  final bool smsProviderUnavailable;
 
   VerificationResult._({
     required this.success,
     this.message,
     this.otpCode,
+    this.smsProviderUnavailable = false,
   });
 
   factory VerificationResult.success({
@@ -498,8 +564,15 @@ class VerificationResult {
         otpCode: otpCode,
       );
 
-  factory VerificationResult.failure({required String message}) =>
-      VerificationResult._(success: false, message: message);
+  factory VerificationResult.failure({
+    required String message,
+    bool smsProviderUnavailable = false,
+  }) =>
+      VerificationResult._(
+        success: false,
+        message: message,
+        smsProviderUnavailable: smsProviderUnavailable,
+      );
 }
 
 enum VerificationMethod {

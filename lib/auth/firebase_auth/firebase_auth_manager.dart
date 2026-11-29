@@ -128,18 +128,8 @@ class FirebaseAuthManager extends AuthManager
     required String email,
     required BuildContext context,
   }) async {
-    try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-    } on FirebaseAuthException catch (e) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${e.message!}')),
-      );
-      return null;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password reset email sent')),
-    );
+    await FirebaseAuth.instance.setLanguageCode('ar');
+    await FirebaseAuth.instance.sendPasswordResetEmail(email: email.trim());
   }
 
   @override
