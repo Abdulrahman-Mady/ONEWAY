@@ -1,6 +1,5 @@
 import '/features/account/account_pages.dart' show NotificationsCenterPage;
-import 'package:flutter/material.dart';
-import 'notifications_page_model.dart';
+import 'package:material_ui/material_ui.dart';
 export 'notifications_page_model.dart';
 
 /// Delegates directly to the live Firestore-backed NotificationsCenterPage.

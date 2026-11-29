@@ -1,7 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'slider_model.dart';
 export 'slider_model.dart';
 
@@ -77,7 +76,7 @@ class _SliderWidgetState extends State<SliderWidget> {
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
-    final activeColor = widget.color.value == 0x00000000 ? theme.secondary : widget.color;
+    final activeColor = widget.color.toARGB32() == 0x00000000 ? theme.secondary : widget.color;
     final isDisabled = widget.disabled;
 
     return Opacity(

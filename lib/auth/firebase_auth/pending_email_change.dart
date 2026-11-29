@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 final _emailChangesInFlight = <String>{};
 int _emailChangeSequence = 0;
@@ -22,7 +23,7 @@ Future<void> rememberPendingEmailChange(String uid, String email) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_pendingEmailKey(uid), request);
   } catch (e) {
-    print('Could not remember the requested email change: $e');
+    debugPrint('Could not remember the requested email change: $e');
   }
 }
 
@@ -65,7 +66,7 @@ Future<void> syncPendingEmailChange(User? user) async {
     }
   } catch (e) {
     // Keep the request for the next sign-in/refresh after a transient failure.
-    print('Could not sync the requested email change: $e');
+    debugPrint('Could not sync the requested email change: $e');
   } finally {
     _emailChangesInFlight.remove(uid);
     // A replacement request may have arrived while a previous write waited

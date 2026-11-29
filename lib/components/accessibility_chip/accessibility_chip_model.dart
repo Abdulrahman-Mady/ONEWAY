@@ -1,6 +1,6 @@
 import '/flutter_flow/flutter_flow_util.dart';
 import 'accessibility_chip_widget.dart' show AccessibilityChipWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AccessibilityChipModel extends FlutterFlowModel<AccessibilityChipWidget> {
   @override

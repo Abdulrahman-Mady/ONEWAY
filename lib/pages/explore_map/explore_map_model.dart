@@ -4,7 +4,7 @@ import '/components/text_field/text_field_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'explore_map_widget.dart' show ExploreMapWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ExploreMapModel extends FlutterFlowModel<ExploreMapWidget> {
   ///  State fields for stateful widgets in this page.

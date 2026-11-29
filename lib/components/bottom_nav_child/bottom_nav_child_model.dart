@@ -1,7 +1,7 @@
 import '/components/nav_item/nav_item_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'bottom_nav_child_widget.dart' show BottomNavChildWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BottomNavChildModel extends FlutterFlowModel<BottomNavChildWidget> {
   ///  State fields for stateful widgets in this component.

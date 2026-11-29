@@ -1,5 +1,8 @@
+// Developer CLI script (run with `dart run tool/generate_icons.dart`):
+// console output is intended.
+// ignore_for_file: avoid_print
+
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:image/image.dart' as img;
@@ -155,9 +158,9 @@ void main() {
   final webSizes = [16, 32, 48, 72, 96, 128, 144, 152, 192, 384, 512];
   for (final s in webSizes) {
     final resized = img.copyResize(image, width: s, height: s);
-    final file = File('${webDir.path}/icon-${s}x${s}.png');
+    final file = File('${webDir.path}/icon-${s}x$s.png');
     file.writeAsBytesSync(img.encodePng(resized));
-    print('Generated web icon-${s}x${s}.png');
+    print('Generated web icon-${s}x$s.png');
   }
 
   // Generate manifest.json for PWA
@@ -171,8 +174,8 @@ void main() {
     'theme_color': '#F59E0B',
     'orientation': 'portrait-primary',
     'icons': webSizes.map((s) => {
-      'src': 'icons/icon-${s}x${s}.png',
-      'sizes': '${s}x${s}',
+      'src': 'icons/icon-${s}x$s.png',
+      'sizes': '${s}x$s',
       'type': 'image/png',
       'purpose': 'any maskable',
     }).toList(),

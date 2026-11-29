@@ -5,8 +5,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
@@ -26,28 +25,94 @@ import 'flutter_flow/flutter_flow_util.dart';
 import 'notifications_page/notifications_page_widget.dart';
 import 'widgets/offline_status_banner.dart';
 
-void main() async {
+/// Runs one startup step without ever letting it block or crash launch.
+///
+/// Every step before [runApp] is wrapped: an exception or a hang in any single
+/// SDK (Firebase, App Check, prefs, connectivity...) must never leave the user
+/// stuck on the splash screen, which is exactly what happened in the first
+/// Google Play builds.
+Future<T?> _startupStep<T>(
+  String name,
+  Future<T> Function() action, {
+  Duration timeout = const Duration(seconds: 6),
+}) async {
+  try {
+    return await action().timeout(timeout);
+  } catch (error, stack) {
+    debugPrint('Startup step "$name" skipped: $error');
+    _startupErrors.add(_StartupError(name, error, stack));
+    return null;
+  }
+}
+
+class _StartupError {
+  const _StartupError(this.step, this.error, this.stack);
+  final String step;
+  final Object error;
+  final StackTrace stack;
+}
+
+final List<_StartupError> _startupErrors = <_StartupError>[];
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoRouter.optionURLReflectsImperativeAPIs = true;
   usePathUrlStrategy();
 
-  // Initialize Firebase
-  await initFirebase();
+  // Global error handlers are installed first so nothing thrown during startup
+  // is lost. They forward to Crashlytics once AnalyticsService is ready.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    AnalyticsService.instance.recordError(
+      details.exception,
+      details.stack,
+      reason: 'Flutter Framework Error',
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Uncaught Platform Error: $error');
+    AnalyticsService.instance.recordFatalError(
+      error,
+      stack,
+      reason: 'Uncaught Platform Error',
+    );
+    return true;
+  };
 
-  // Activate Firebase App Check to protect Firestore, Storage, and Cloud Functions
+  await _bootstrap();
+}
+
+/// Everything that may need to be retried from [_StartupFailureApp].
+Future<void> _bootstrap() async {
+  // Firebase is required by almost every screen. If it cannot start, show a
+  // friendly retry screen instead of an endless splash.
+  final firebaseReady = await _startupStep(
+        'Firebase.initializeApp',
+        () async {
+          await initFirebase();
+          return true;
+        },
+        timeout: const Duration(seconds: 15),
+      ) ??
+      false;
+  if (!firebaseReady) {
+    runApp(const _StartupFailureApp());
+    return;
+  }
+
+  // Activate Firebase App Check to protect Firestore, Storage, and Functions.
   if (!kIsWeb) {
-    try {
-      await FirebaseAppCheck.instance.activate(
-        androidProvider: kDebugMode
-            ? AndroidProvider.debug
-            : AndroidProvider.playIntegrity,
-        appleProvider: kDebugMode
-            ? AppleProvider.debug
-            : AppleProvider.appAttestWithDeviceCheckFallback,
-      );
-    } catch (e) {
-      debugPrint('Firebase App Check activation skipped: $e');
-    }
+    await _startupStep(
+      'FirebaseAppCheck.activate',
+      () => FirebaseAppCheck.instance.activate(
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+        providerApple: kDebugMode
+            ? const AppleDebugProvider()
+            : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+      ),
+    );
   }
 
   // Enable Firestore offline persistence with a bounded 50 MB local cache
@@ -61,69 +126,57 @@ void main() async {
     debugPrint('Firestore persistence settings skipped: $e');
   }
 
-  // Register background FCM handler for killed / background push delivery
+  // Register background FCM handler for killed / background push delivery.
   if (!kIsWeb) {
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    try {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      debugPrint('FCM background handler registration skipped: $e');
+    }
   }
 
-  // Initialize theme
-  await FlutterFlowTheme.initialize();
-
-  // Initialize app state
+  // Local preferences (theme + persisted app state) are read in parallel.
   final appState = FFAppState();
-  await appState.initializePersistedState();
+  await Future.wait<void>([
+    _startupStep('FlutterFlowTheme.initialize', FlutterFlowTheme.initialize),
+    _startupStep('FFAppState.initializePersistedState',
+        appState.initializePersistedState),
+  ]);
 
-  // Start real-time connectivity monitoring before routing/data reads
-  await ConnectivityService.instance.initialize();
+  // Analytics/Crashlytics and connectivity are independent: start together.
+  await Future.wait<void>([
+    _startupStep('AnalyticsService.initialize',
+        AnalyticsService.instance.initialize),
+    _startupStep(
+      'ConnectivityService.initialize',
+      ConnectivityService.instance.initialize,
+      timeout: const Duration(seconds: 3),
+    ),
+  ]);
+  unawaited(_syncBaselineAnalytics(appState));
+  _reportStartupErrors();
 
   // Restore persisted Firebase Auth session BEFORE building GoRouter so closing
   // and reopening the app (even days later) keeps the user signed in reliably.
-  try {
-    User? persistedUser = FirebaseAuth.instance.currentUser;
-    persistedUser ??= await FirebaseAuth.instance
-        .authStateChanges()
-        .first
-        .timeout(
-          const Duration(seconds: 4),
-          onTimeout: () => FirebaseAuth.instance.currentUser,
-        );
-    if (persistedUser != null && persistedUser.isAnonymous) {
-      await FirebaseAuth.instance.signOut();
-      persistedUser = null;
-    }
-    currentUser = OneWayEgyptFirebaseUser(persistedUser);
-    AppStateNotifier.instance.update(currentUser!);
-  } catch (e) {
-    debugPrint('Persisted Firebase Auth restore skipped: $e');
-  }
-
-  // Initialize Analytics & Crashlytics and sync baseline user properties
-  await AnalyticsService.instance.initialize();
-  await AnalyticsService.instance.setPreferredLanguage(appState.localeCode);
-  await AnalyticsService.instance
-      .setHighContrastEnabled(appState.highContrast);
-  await AnalyticsService.instance.setFontScale(appState.fontScale);
-
-  // Set up global Flutter & platform error handling -> Crashlytics
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    debugPrint('Flutter Error: ${details.exception}');
-    AnalyticsService.instance.recordError(
-      details.exception,
-      details.stack,
-      reason: 'Flutter Framework Error',
-    );
-  };
-
-  PlatformDispatcher.instance.onError = (error, stack) {
-    debugPrint('Uncaught Platform Error: $error');
-    AnalyticsService.instance.recordFatalError(
-      error,
-      stack,
-      reason: 'Uncaught Platform Error',
-    );
-    return true;
-  };
+  await _startupStep(
+    'FirebaseAuth restore',
+    () async {
+      User? persistedUser = FirebaseAuth.instance.currentUser;
+      persistedUser ??= await FirebaseAuth.instance
+          .authStateChanges()
+          .first
+          .timeout(
+            const Duration(seconds: 4),
+            onTimeout: () => FirebaseAuth.instance.currentUser,
+          );
+      if (persistedUser != null && persistedUser.isAnonymous) {
+        await FirebaseAuth.instance.signOut();
+        persistedUser = null;
+      }
+      currentUser = OneWayEgyptFirebaseUser(persistedUser);
+      AppStateNotifier.instance.update(currentUser!);
+    },
+  );
 
   // Wrap with ProviderScope (Riverpod DI) + ChangeNotifierProvider (legacy FFAppState)
   runApp(
@@ -134,6 +187,97 @@ void main() async {
       ),
     ),
   );
+}
+
+Future<void> _syncBaselineAnalytics(FFAppState appState) async {
+  try {
+    final analytics = AnalyticsService.instance;
+    await analytics.setPreferredLanguage(appState.localeCode);
+    await analytics.setHighContrastEnabled(appState.highContrast);
+    await analytics.setFontScale(appState.fontScale);
+  } catch (e) {
+    debugPrint('Baseline analytics sync skipped: $e');
+  }
+}
+
+/// Sends non-fatal startup failures to Crashlytics (once it is ready) so
+/// problems that only happen on testers' devices stay visible.
+void _reportStartupErrors() {
+  for (final failure in _startupErrors) {
+    AnalyticsService.instance.recordError(
+      failure.error,
+      failure.stack,
+      reason: 'Startup step failed: ${failure.step}',
+    );
+  }
+  _startupErrors.clear();
+}
+
+/// Minimal app shown only when Firebase itself cannot start (for example a
+/// broken release configuration). It explains the problem and lets the user
+/// retry instead of freezing on the launch screen.
+class _StartupFailureApp extends StatelessWidget {
+  const _StartupFailureApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: AppConstants.appNameAr,
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0B2239),
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.wifi_off_rounded,
+                        size: 64, color: Colors.white70),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'تعذّر تشغيل التطبيق الآن',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                    ),
+                    const SizedBox(height: 28),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1A9E96),
+                        minimumSize: const Size(200, 52),
+                      ),
+                      onPressed: () {
+                        _startupErrors.clear();
+                        _bootstrap();
+                      },
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text(
+                        'إعادة المحاولة',
+                        style: TextStyle(fontSize: 17),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MyApp extends StatefulWidget {
@@ -308,11 +452,7 @@ class MyAppState extends State<MyApp> {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: AppConstants.appNameAr,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [
         Locale('ar', ''),
         Locale('en', ''),
@@ -346,9 +486,16 @@ class MyAppState extends State<MyApp> {
                 textScaler: TextScaler.linear(combinedScale),
                 highContrast: mq.highContrast || appState.highContrast,
               ),
-              child: OfflineStatusOverlay(
-                isEnglish: appState.isEnglish,
-                child: child!,
+              // Official temporary bridge (material_ui): lets dependencies
+              // that still use package:flutter/material.dart (flutter_map,
+              // fl_chart, dropdown_button2, ...) resolve the app Theme and
+              // MaterialLocalizations. Remove once they migrate.
+              // ignore: deprecated_member_use
+              child: MaterialUiCompatibilityBridge(
+                child: OfflineStatusOverlay(
+                  isEnglish: appState.isEnglish,
+                  child: child!,
+                ),
               ),
             ),
           ),

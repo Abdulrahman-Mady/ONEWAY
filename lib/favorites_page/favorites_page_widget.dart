@@ -1,10 +1,7 @@
 import '/components/button/button_widget.dart';
-import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'favorites_page_model.dart';
 export 'favorites_page_model.dart';
@@ -131,7 +128,7 @@ class _FavoritesPageWidgetState extends State<FavoritesPageWidget> {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: placeId.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          separatorBuilder: (_, _) => const SizedBox(height: 12),
                           itemBuilder: (context, placeIdIndex) {
                             final placeIdItem = placeId[placeIdIndex];
                             return _FavoritePlaceItem(

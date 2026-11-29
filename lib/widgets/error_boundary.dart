@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/nav/nav.dart';
@@ -29,13 +29,16 @@ class ErrorBoundary extends StatefulWidget {
 class _ErrorBoundaryState extends State<ErrorBoundary> {
   Object? _error;
   StackTrace? _stackTrace;
+  void Function(FlutterErrorDetails)? _previousOnError;
 
   @override
   void initState() {
     super.initState();
-    // Register error handler
-    final previousOnError = FlutterError.onError;
+    // Chain (never replace) the global handler so Crashlytics reporting that
+    // main() installs keeps working while this boundary is mounted.
+    _previousOnError = FlutterError.onError;
     FlutterError.onError = (details) {
+      _previousOnError?.call(details);
       widget.onError?.call(details);
       ErrorBoundary._defaultOnError(details);
       if (mounted) {
@@ -49,8 +52,8 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
 
   @override
   void dispose() {
-    // Reset error handler
-    FlutterError.onError = ErrorBoundary._defaultOnError;
+    // Restore the handler that was active before this boundary mounted.
+    FlutterError.onError = _previousOnError;
     super.dispose();
   }
 
@@ -242,7 +245,7 @@ class _AsyncValueWidgetState<T> extends State<AsyncValueWidget<T>> {
                 onRetry: _retry,
               );
         }
-        return widget.builder(context, snapshot.data!);
+        return widget.builder(context, snapshot.data as T);
       },
     );
   }

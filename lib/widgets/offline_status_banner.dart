@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '/core/network/connectivity_service.dart';
 import '/features/discovery/places_repository.dart';
@@ -65,7 +65,7 @@ class _OfflineStatusOverlayState extends State<OfflineStatusOverlay> {
       builder: (context, isOnline, _) {
         return ValueListenableBuilder<bool>(
           valueListenable: ConnectivityService.instance.justReconnectedNotifier,
-          builder: (context, justReconnected, __) {
+          builder: (context, justReconnected, _) {
             final showBanner = !isOnline || justReconnected;
             return Column(
               children: [

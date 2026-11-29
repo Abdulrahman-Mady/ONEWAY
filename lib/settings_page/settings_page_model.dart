@@ -1,7 +1,7 @@
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'settings_page_widget.dart' show SettingsPageWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SettingsPageModel extends FlutterFlowModel<SettingsPageWidget> {
   ///  Local state fields for this page.

@@ -2,7 +2,7 @@ import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'authentication_widget.dart' show AuthenticationWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AuthenticationModel extends FlutterFlowModel<AuthenticationWidget> {
   ///  Local state fields for this page.

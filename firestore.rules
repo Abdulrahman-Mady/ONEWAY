@@ -441,6 +441,14 @@ service cloud.firestore {
     // Domain Validators (Called on BOTH create and update)
     // ========================================================================
 
+    // A client may only store email_verified == true when Firebase Auth itself
+    // vouches for it (ID token claim). Prevents self-"verifying" an account to
+    // bypass the mandatory email confirmation gate.
+    function emailVerifiedMatchesAuth(data) {
+      return !('email_verified' in data) || data.email_verified != true ||
+        request.auth.token.email_verified == true;
+    }
+
     function isValidUser(data) {
       return hasOnlyAllowedFields(data, [
           'email', 'display_name', 'photo_url', 'uid', 'phone_number',
@@ -978,6 +986,7 @@ service cloud.firestore {
         (!('business_application_status' in request.resource.data) ||
          request.resource.data.business_application_status == null ||
          request.resource.data.business_application_status in ['pending', 'none', '']) &&
+        emailVerifiedMatchesAuth(request.resource.data) &&
         isValidUser(request.resource.data);
 
       // Registered users can update their own profile (except role, uid, created_time,
@@ -999,6 +1008,8 @@ service cloud.firestore {
         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['business_application_status']) ||
          request.resource.data.business_application_status == null ||
          request.resource.data.business_application_status in ['pending', 'none', '']) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email_verified']) ||
+         emailVerifiedMatchesAuth(request.resource.data)) &&
         isValidUser(request.resource.data);
 
       // Admins and superAdmins can manage canonical user roles and account suspension:

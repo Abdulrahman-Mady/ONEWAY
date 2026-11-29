@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -336,7 +336,7 @@ class _HomeSpotlightTourOverlayState extends State<HomeSpotlightTourOverlay>
                 onTap: _next,
                 child: AnimatedBuilder(
                   animation: _pulseController,
-                  builder: (_, __) => CustomPaint(
+                  builder: (_, _) => CustomPaint(
                     painter: _SpotlightHolePainter(
                       holeRect: rect,
                       radius: step.highlightRadius,

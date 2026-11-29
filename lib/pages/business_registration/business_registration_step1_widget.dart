@@ -2,10 +2,8 @@ import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Step 1 of Business Registration - Basic Business Information
 /// This widget can be used standalone or as part of the full flow
@@ -291,7 +289,7 @@ class _BusinessRegistrationStep1WidgetState extends State<BusinessRegistrationSt
 
   Widget _buildCategoryField(FlutterFlowTheme theme) {
     return DropdownButtonFormField<String>(
-      value: _selectedCategory,
+      initialValue: _selectedCategory,
       decoration: InputDecoration(
         labelText: 'تصنيف المنشأة *',
         prefixIcon: Icon(Icons.category_outlined, color: theme.onSurfaceVariant, size: 22),

@@ -4,12 +4,10 @@ import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
 import '/widgets/google_logo_icon.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BusinessRegistrationStep2Widget extends StatefulWidget {
   const BusinessRegistrationStep2Widget({

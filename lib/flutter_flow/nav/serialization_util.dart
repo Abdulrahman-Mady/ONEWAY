@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '/backend/backend.dart';
 import '/backend/schema/enums/enums.dart';
@@ -70,42 +70,39 @@ String? serializeParam(
         data = param.toString();
       case ParamType.double:
         data = param.toString();
-      case ParamType.String:
+      case ParamType.string:
         data = param;
       case ParamType.bool:
         data = param ? 'true' : 'false';
-      case ParamType.DateTime:
+      case ParamType.dateTime:
         data = dateTimeToString(param as DateTime);
-      case ParamType.DateTimeRange:
+      case ParamType.dateTimeRange:
         data = dateTimeRangeToString(param as DateTimeRange);
-      case ParamType.LatLng:
+      case ParamType.latLng:
         data = (param as LatLng).serialize();
-      case ParamType.Color:
+      case ParamType.color:
         data = (param as Color).toCssString();
-      case ParamType.FFPlace:
+      case ParamType.ffPlace:
         data = placeToString(param as FFPlace);
-      case ParamType.FFUploadedFile:
+      case ParamType.ffUploadedFile:
         data = uploadedFileToString(param as FFUploadedFile);
-      case ParamType.JSON:
+      case ParamType.json:
         data = json.encode(param);
-      case ParamType.DocumentReference:
+      case ParamType.documentReference:
         data = _serializeDocumentReference(param as DocumentReference);
-      case ParamType.Document:
+      case ParamType.document:
         final reference = (param as FirestoreRecord).reference;
         data = _serializeDocumentReference(reference);
 
-      case ParamType.DataStruct:
+      case ParamType.dataStruct:
         data = param is BaseStruct ? param.serialize() : null;
 
-      case ParamType.Enum:
+      case ParamType.enumValue:
         data = (param is Enum) ? param.serialize() : null;
-
-      default:
-        data = null;
     }
     return data;
   } catch (e) {
-    print('Error serializing parameter: $e');
+    debugPrint('Error serializing parameter: $e');
     return null;
   }
 }
@@ -210,20 +207,20 @@ DocumentReference _deserializeDocumentReference(
 enum ParamType {
   int,
   double,
-  String,
+  string,
   bool,
-  DateTime,
-  DateTimeRange,
-  LatLng,
-  Color,
-  FFPlace,
-  FFUploadedFile,
-  JSON,
+  dateTime,
+  dateTimeRange,
+  latLng,
+  color,
+  ffPlace,
+  ffUploadedFile,
+  json,
 
-  Document,
-  DocumentReference,
-  DataStruct,
-  Enum,
+  document,
+  documentReference,
+  dataStruct,
+  enumValue,
 }
 
 dynamic deserializeParam<T>(
@@ -261,39 +258,39 @@ dynamic deserializeParam<T>(
         return int.tryParse(param);
       case ParamType.double:
         return double.tryParse(param);
-      case ParamType.String:
+      case ParamType.string:
         return param;
       case ParamType.bool:
         return param == 'true';
-      case ParamType.DateTime:
+      case ParamType.dateTime:
         return dateTimeFromString(param);
-      case ParamType.DateTimeRange:
+      case ParamType.dateTimeRange:
         return dateTimeRangeFromString(param);
-      case ParamType.LatLng:
+      case ParamType.latLng:
         return latLngFromString(param);
-      case ParamType.Color:
+      case ParamType.color:
         return fromCssColor(param);
-      case ParamType.FFPlace:
+      case ParamType.ffPlace:
         return placeFromString(param);
-      case ParamType.FFUploadedFile:
+      case ParamType.ffUploadedFile:
         return uploadedFileFromString(param);
-      case ParamType.JSON:
+      case ParamType.json:
         return json.decode(param);
-      case ParamType.DocumentReference:
+      case ParamType.documentReference:
         return _deserializeDocumentReference(param, collectionNamePath ?? []);
 
-      case ParamType.DataStruct:
+      case ParamType.dataStruct:
         final data = json.decode(param) as Map<String, dynamic>? ?? {};
         return structBuilder != null ? structBuilder(data) : null;
 
-      case ParamType.Enum:
+      case ParamType.enumValue:
         return deserializeEnum<T>(param);
 
       default:
         return null;
     }
   } catch (e) {
-    print('Error deserializing parameter: $e');
+    debugPrint('Error deserializing parameter: $e');
     return null;
   }
 }

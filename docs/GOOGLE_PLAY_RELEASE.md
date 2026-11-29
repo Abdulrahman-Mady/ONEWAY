@@ -59,3 +59,34 @@ flutter build appbundle --release
 - **الإفصاحات (Declarations):**
   - التطبيق ليس تطبيقاً حكومياً (أرقام الطوارئ 123/122/180 مجرد اختصار اتصال).
   - أضف حساب اختبار (Test Account) في قسم **App Access** في Play Console ليتمكن مراجع Google من تجربة جميع الشاشات بسهولة.
+
+---
+
+## 6. ⚠️ درس مهم: لماذا كان التطبيق يقف على شاشة الشعار من Google Play (نوفمبر 2026)
+نسخة الـ Release (المضغوطة بـ R8) كانت تفشل قبل ظهور أول شاشة لسببين متتاليين:
+1. **R8 حذف مُنشئات (constructors) مكوّنات Firebase** (`CrashlyticsRegistrar` و `FirebaseCommonRegistrar`) فكان `Firebase.initializeApp()` يرمي خطأ، ولم يكن `runApp()` يُستدعى أبداً. الحل موجود في `android/app/proguard-rules.pro`.
+2. **إضافة Crashlytics Gradle plugin كانت ناقصة** فكان التطبيق ينهار بعبارة `The Crashlytics build ID is missing`. الحل: `id "com.google.firebase.crashlytics"` في `android/app/build.gradle`.
+
+> نسخة الـ Debug لا تُظهر أياً من المشكلتين، لذلك **اختبر دائماً ملف الـ AAB نفسه قبل رفعه** (الخطوة 7).
+
+## 7. اختبار ملف الـ AAB كما يثبّته Google Play (قبل كل رفع)
+```powershell
+flutter build appbundle --release
+java -jar bundletool.jar build-apks --bundle=build/app/outputs/bundle/release/app-release.aab --output=app.apks --connected-device
+java -jar bundletool.jar install-apks --apks=app.apks
+adb logcat | Select-String "flutter|AndroidRuntime|FATAL"
+```
+(`bundletool` من https://github.com/google/bundletool/releases)
+
+## 8. بصمات التوقيع المطلوب تسجيلها في Firebase (`com.onewayegypt.app`)
+| المفتاح | SHA-1 | مُسجّل؟ |
+|---|---|---|
+| Debug | `99:94:83:30:F7:04:E7:46:C3:CE:77:A6:1B:48:D0:E0:E4:D5:D4:AA` | ✅ |
+| Upload key (`upload-keystore.jks`) | `CE:7D:B1:E3:5C:04:4B:15:01:30:58:AE:AB:83:8C:5B:11:C8:2A:D8` | ❌ أضفه |
+| App signing key (من Play Console ← Setup ← App signing) | انسخه من Play Console | ❌ أضفه |
+
+بدون مفتاح **App signing** لن يعمل تسجيل الدخول بـ Google ولا App Check (Play Integrity) في النسخة المنزّلة من المتجر.
+أضف أيضاً **SHA-256** للمفتاحين في: Firebase Console ← App Check ← تطبيق Android ← Play Integrity.
+
+## 9. رقم الإصدار
+ارفع `version:` في `pubspec.yaml` قبل كل رفع (مثال: `1.0.1+4` ثم `1.0.2+5`)؛ Google Play يرفض أي `versionCode` مستخدم سابقاً.

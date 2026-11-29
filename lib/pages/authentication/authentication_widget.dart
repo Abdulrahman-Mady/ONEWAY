@@ -1,14 +1,11 @@
 import '/auth/firebase_auth/auth_util.dart';
-import '/auth/verification_service.dart';
 import '/backend/schema/users_record.dart';
 import '/components/button/button_widget.dart';
 import '/core/analytics/analytics_service.dart';
 import '/core/constants/app_constants.dart';
 import '/core/constants/profile_options.dart';
-import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/features/legal/legal_pages.dart';
 import '/index.dart';
 import '/l10n/app_strings.dart';
@@ -16,9 +13,8 @@ import '/widgets/google_logo_icon.dart';
 import '/widgets/responsive_layout.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, TargetPlatform;
-import 'package:go_router/go_router.dart';
 import 'authentication_model.dart';
 export 'authentication_model.dart';
 
@@ -66,7 +62,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
   bool _isSubmitting = false;
   bool _autoRoutingPersistedSession = false;
 
-  /// Adapts a validator with BuildContext to FormFieldValidator<String>
+  /// Adapts a validator with BuildContext to `FormFieldValidator<String>`.
   String? _adaptValidator(String? Function(BuildContext, String?)? validator, String? value) {
     if (validator == null) return null;
     return validator(context, value);
@@ -285,7 +281,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                   'أدخل بياناتك لإنشاء حسابك والبدء في استكشاف الأماكن المجهزة',
                   'Enter your details to start exploring accessible places',
                 )
-              : S.t(context, 'عد للمتابعة', 'Sign in to continue'),
+              : S.t(context, 'سجّل الدخول للمتابعة', 'Sign in to continue'),
           style: theme.bodyLarge.copyWith(
             fontSize: 16,
             color: theme.secondaryText,
@@ -556,7 +552,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                 safeSetState(() {
                   _selectedMobility = v;
                   final opt = MobilityProfileOption.resolveOption(v);
-                  if (opt != null && opt.defaultAccessNeeds.isNotEmpty) {
+                  if (opt.defaultAccessNeeds.isNotEmpty) {
                     _selectedAccessNeeds = opt.defaultAccessNeeds.toSet();
                   }
                 });
@@ -898,7 +894,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
           onPressed: () async {
             GoRouter.of(context).prepareAuthEvent();
             final user = await authManager.signInWithGoogle(context);
-            if (user != null && context.mounted) {
+            if (user != null && mounted) {
               await AuthRouter.instance.navigateAfterSocialLogin(context);
             }
           },
@@ -922,7 +918,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
             onPressed: () async {
             GoRouter.of(context).prepareAuthEvent();
             final user = await authManager.signInWithApple(context);
-            if (user != null && context.mounted) {
+            if (user != null && mounted) {
               await AuthRouter.instance.navigateAfterSocialLogin(context);
             }
           },

@@ -1,7 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'metric_card_model.dart';
 export 'metric_card_model.dart';
 
@@ -49,7 +48,7 @@ class _MetricCardWidgetState extends State<MetricCardWidget> {
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
-    final toneColor = widget.tone.value == 0x00000000 ? theme.primary : widget.tone;
+    final toneColor = widget.tone.toARGB32() == 0x00000000 ? theme.primary : widget.tone;
 
     return Container(
       decoration: BoxDecoration(

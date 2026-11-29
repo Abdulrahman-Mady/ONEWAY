@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '/auth/business_registration_service.dart';
@@ -7,7 +7,6 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/accessibility_reports_record.dart';
 import '/backend/schema/businesses_record.dart';
 import '/backend/schema/places_record.dart';
-import '/core/analytics/analytics_service.dart';
 import '/core/constants/app_constants.dart';
 import '/features/business/b2b_portal_models.dart';
 import '/features/business/b2b_verification_dashboard.dart';

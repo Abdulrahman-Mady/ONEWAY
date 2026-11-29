@@ -137,11 +137,11 @@ class AccessibilityFeaturesStruct extends FFFirebaseStruct {
         ),
         'corridorWidth': serializeParam(
           _corridorWidth,
-          ParamType.String,
+          ParamType.string,
         ),
         'entranceObstacles': serializeParam(
           _entranceObstacles,
-          ParamType.String,
+          ParamType.string,
         ),
       }.withoutNulls;
 
@@ -175,12 +175,12 @@ class AccessibilityFeaturesStruct extends FFFirebaseStruct {
         ),
         corridorWidth: deserializeParam(
           data['corridorWidth'],
-          ParamType.String,
+          ParamType.string,
           false,
         ),
         entranceObstacles: deserializeParam(
           data['entranceObstacles'],
-          ParamType.String,
+          ParamType.string,
           false,
         ),
       );

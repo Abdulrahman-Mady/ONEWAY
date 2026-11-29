@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -439,13 +439,13 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                       height: 200,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      placeholder: (_, __) => Container(
+                      placeholder: (_, _) => Container(
                         height: 200,
                         color: theme.surfaceVariant,
                         alignment: Alignment.center,
                         child: const CircularProgressIndicator(strokeWidth: 2),
                       ),
-                      errorWidget: (_, __, ___) => Image.asset(
+                      errorWidget: (_, _, _) => Image.asset(
                         'assets/images/hero_pyramids.jpg',
                         height: 200,
                         width: double.infinity,
@@ -1008,10 +1008,10 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
                 child: CachedNetworkImage(
                   imageUrl: url,
                   fit: BoxFit.contain,
-                  placeholder: (_, __) => const Center(
+                  placeholder: (_, _) => const Center(
                     child: CircularProgressIndicator(color: Colors.white70),
                   ),
-                  errorWidget: (_, __, ___) => const Icon(
+                  errorWidget: (_, _, _) => const Icon(
                     Icons.broken_image_outlined,
                     color: Colors.white54,
                     size: 64,
@@ -1093,7 +1093,7 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: slots.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
           final slot = slots[index];
           final hasPhoto = slot.url.isNotEmpty;
@@ -1124,7 +1124,7 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
                               CachedNetworkImage(
                                 imageUrl: slot.url,
                                 fit: BoxFit.cover,
-                                placeholder: (_, __) => Container(
+                                placeholder: (_, _) => Container(
                                   color: theme.surfaceVariant,
                                   alignment: Alignment.center,
                                   child: const SizedBox.square(
@@ -1133,7 +1133,7 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
                                         strokeWidth: 2),
                                   ),
                                 ),
-                                errorWidget: (_, __, ___) => Container(
+                                errorWidget: (_, _, _) => Container(
                                   color: theme.surfaceVariant,
                                   child: Icon(
                                     Icons.broken_image_outlined,

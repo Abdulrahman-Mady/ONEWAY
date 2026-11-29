@@ -1,6 +1,6 @@
 import '/flutter_flow/flutter_flow_util.dart';
 import 'branch_item_widget.dart' show BranchItemWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BranchItemModel extends FlutterFlowModel<BranchItemWidget> {
   @override

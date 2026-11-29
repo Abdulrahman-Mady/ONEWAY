@@ -1,6 +1,6 @@
 import '/flutter_flow/flutter_flow_util.dart';
 import 'category_chip_widget.dart' show CategoryChipWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CategoryChipModel extends FlutterFlowModel<CategoryChipWidget> {
   @override

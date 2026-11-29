@@ -1,8 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:url_launcher/url_launcher.dart';
@@ -626,8 +625,7 @@ class _QuickAdminTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.trailing,
-  });
+  }) : trailing = null;
 
   final IconData icon;
   final Color color;
@@ -1234,7 +1232,7 @@ class _ReportsModerationTabState extends State<_ReportsModerationTab> {
           child: Image.network(
             url,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Padding(
+            errorBuilder: (_, _, _) => const Padding(
               padding: EdgeInsets.all(20),
               child: Text('تعذر تحميل الصورة'),
             ),
@@ -1472,7 +1470,7 @@ class _ReportsModerationTabState extends State<_ReportsModerationTab> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
                       itemCount: filteredReports.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final report = filteredReports[index];
                         final status = _statuses.contains(report.status)
@@ -1738,7 +1736,7 @@ class _ReportsModerationTabState extends State<_ReportsModerationTab> {
                                         child: ListView.separated(
                                           scrollDirection: Axis.horizontal,
                                           itemCount: report.photoUrls.length,
-                                          separatorBuilder: (_, __) =>
+                                          separatorBuilder: (_, _) =>
                                               const SizedBox(width: 8),
                                           itemBuilder: (context, pIndex) {
                                             final pUrl =
@@ -1754,7 +1752,7 @@ class _ReportsModerationTabState extends State<_ReportsModerationTab> {
                                                   width: 82,
                                                   height: 82,
                                                   fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) =>
+                                                  errorBuilder: (_, _, _) =>
                                                       Container(
                                                     width: 82,
                                                     height: 82,
@@ -2424,7 +2422,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                                       ? Image.network(
                                           slot.url,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Icon(
+                                          errorBuilder: (_, _, _) => Icon(
                                             slot.icon,
                                             color: FlutterFlowTheme.of(context)
                                                 .primary,
@@ -2723,6 +2721,9 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                         return;
                       }
 
+                      // Capture the app-level messenger before any await so the
+                      // result snackbar never touches a disposed context.
+                      final messenger = ScaffoldMessenger.of(context);
                       Navigator.pop(ctx);
                       final parsedRating =
                           double.tryParse(ratingCtrl.text.trim());
@@ -2772,7 +2773,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                         'data_source': existing?.dataSource.isNotEmpty == true
                             ? existing!.dataSource
                             : 'admin',
-                        if (validRating != null) 'rating': validRating,
+                        'rating': ?validRating,
                         'verification_status':
                             verified ? 'verified' : 'needsUpdate',
                         'verification_evidence': evidenceText,
@@ -2824,25 +2825,21 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                         }
                         PlacesRepository.instance.invalidateCache();
 
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(isEditing
-                                  ? 'تم تحديث بيانات المكان بنجاح!'
-                                  : 'تمت إضافة المكان بنجاح إلى التطبيق!'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                        }
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(isEditing
+                                ? 'تم تحديث بيانات المكان بنجاح!'
+                                : 'تمت إضافة المكان بنجاح إلى التطبيق!'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
                       } catch (e) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content: Text(isEditing
-                                    ? 'تعذر تعديل المكان: $e'
-                                    : 'تعذر إضافة المكان: $e')),
-                          );
-                        }
+                        messenger.showSnackBar(
+                          SnackBar(
+                              content: Text(isEditing
+                                  ? 'تعذر تعديل المكان: $e'
+                                  : 'تعذر إضافة المكان: $e')),
+                        );
                       }
                     },
                     child: Text(isEditing ? 'حفظ التعديلات' : 'حفظ ونشر المكان'),
@@ -2991,7 +2988,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: places.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final place = places[index];
                   final isVerified = place.verificationStatus == 'verified';
@@ -3511,7 +3508,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: photos.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
                     itemBuilder: (_, i) => GestureDetector(
                       onTap: () => showDialog(
                         context: context,
@@ -3530,7 +3527,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                                 child: Image.network(
                                   photos[i].url,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(
+                                  errorBuilder: (_, _, _) => Container(
                                     color: theme.surfaceVariant,
                                     child: const Icon(Icons.broken_image_outlined),
                                   ),
@@ -3882,7 +3879,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: photos.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
                     itemBuilder: (_, i) => GestureDetector(
                       onTap: () => showDialog(
                         context: context,
@@ -3901,7 +3898,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                                 child: Image.network(
                                   photos[i].url,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(
+                                  errorBuilder: (_, _, _) => Container(
                                     color: theme.surfaceVariant,
                                     child: const Icon(Icons.broken_image_outlined),
                                   ),
@@ -4063,7 +4060,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final biz = items[index];
             final raw = biz.snapshotData;
@@ -4096,7 +4093,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                               width: 54,
                               height: 54,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
+                              errorBuilder: (_, _, _) => Container(
                                 width: 54,
                                 height: 54,
                                 color: theme.surfaceVariant,
@@ -4333,7 +4330,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final doc = docs[index];
             final data = doc.data();
@@ -4373,7 +4370,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                               width: 54,
                               height: 54,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
+                              errorBuilder: (_, _, _) => Container(
                                 width: 54,
                                 height: 54,
                                 color: theme.surfaceVariant,
@@ -5021,7 +5018,7 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                       itemCount: users.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final user = users[index];
                         final isAdmin =

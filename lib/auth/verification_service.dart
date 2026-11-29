@@ -14,14 +14,10 @@ class VerificationService {
   static final VerificationService instance = VerificationService._();
 
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   int? _lastResendToken;
   ConfirmationResult? _webConfirmationResult;
 
-  /// Verification code collection (Admin SDK only in production)
-  CollectionReference get _verificationCodesCollection =>
-      _firestore.collection('verification_codes');
 
   /// Send email verification link via Firebase Auth
   Future<VerificationResult> sendEmailVerification() async {
@@ -73,6 +69,10 @@ class VerificationService {
 
   Future<void> _markEmailVerifiedInFirestore(User user) async {
     try {
+      // Refresh the ID token first: Firestore rules only accept
+      // `email_verified: true` when the token's email_verified claim is true,
+      // and the claim is only updated on a token refresh after reload().
+      await user.getIdToken(true);
       await UsersRecord.collection.doc(user.uid).update({
         'email_verified': true,
         if (user.email != null && user.email!.isNotEmpty)

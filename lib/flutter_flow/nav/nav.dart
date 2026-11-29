@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,20 +19,6 @@ import '/features/account/account_pages.dart';
 import '/features/admin/admin_dashboard_page.dart';
 import '/features/guide/egypt_guide_page.dart';
 import '/features/legal/legal_pages.dart';
-import '/pages/authentication/registration_step1_widget.dart';
-import '/pages/authentication/registration_step2_widget.dart';
-import '/pages/authentication/registration_step3_widget.dart';
-import '/pages/authentication/registration_success_widget.dart';
-import '/pages/authentication/complete_profile_widget.dart';
-import '/pages/authentication/verify_account_widget.dart';
-import '/pages/authentication/forgot_password_widget.dart';
-import '/pages/authentication/account_suspended_widget.dart';
-import '/pages/business_registration/business_registration_widget.dart';
-import '/pages/business_registration/business_registration_step1_widget.dart';
-import '/pages/business_registration/business_registration_step2_widget.dart';
-import '/pages/business_registration/business_registration_step3_widget.dart';
-import '/pages/business_registration/business_registration_success_widget.dart';
-import '/pages/business_registration/business_application_status_widget.dart';
 
 import '/index.dart';
 
@@ -104,7 +91,7 @@ class AppStateNotifier extends ChangeNotifier {
 
 GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       initialLocation: '/',
-      debugLogDiagnostics: true,
+      debugLogDiagnostics: kDebugMode,
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
       errorBuilder: (context, state) => appStateNotifier.loggedIn
@@ -138,7 +125,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: ExploreMapWidget.routeName,
           path: ExploreMapWidget.routePath,
           builder: (context, params) => ExploreMapWidget(
-            initialCategory: params.getParam('category', ParamType.String),
+            initialCategory: params.getParam('category', ParamType.string),
           ),
           requireAuth: true,
         ),
@@ -146,7 +133,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: SearchFiltersWidget.routeName,
           path: SearchFiltersWidget.routePath,
           builder: (context, params) => PlaceExplorerPage(
-            initialCategory: params.getParam('category', ParamType.String),
+            initialCategory: params.getParam('category', ParamType.string),
           ),
           requireAuth: true,
         ),
@@ -154,7 +141,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: PlaceDetailsWidget.routeName,
           path: PlaceDetailsWidget.routePath,
           builder: (context, params) => PlaceDetailsWidget(
-            placeId: params.getParam('id', ParamType.String),
+            placeId: params.getParam('id', ParamType.string),
           ),
           requireAuth: true,
         ),
@@ -235,8 +222,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: 'MyReports',
           path: '/my-reports',
           builder: (context, params) => MyReportsPage(
-            initialReportId: params.getParam('reportId', ParamType.String),
-            autoOpenEdit: params.getParam('edit', ParamType.String) == '1',
+            initialReportId: params.getParam('reportId', ParamType.string),
+            autoOpenEdit: params.getParam('edit', ParamType.string) == '1',
           ),
           requireAuth: true,
         ),
@@ -491,15 +478,18 @@ class _LaunchGateState extends State<_LaunchGate> {
   Future<void> _dispatchInitialRoute() async {
     if (_routed || !mounted) return;
     _routed = true;
-    final isSignedIn = _hasActiveAuthSession();
-    if (!isSignedIn) {
-      if (mounted) {
-        context.goNamed(AuthenticationWidget.routeName);
+    try {
+      final isSignedIn = _hasActiveAuthSession();
+      if (!isSignedIn) {
+        if (mounted) context.goNamed(AuthenticationWidget.routeName);
+        return;
       }
-      return;
-    }
-    if (mounted) {
-      await AuthRouter.instance.navigateAfterLogin(context);
+      if (mounted) await AuthRouter.instance.navigateAfterLogin(context);
+    } catch (e) {
+      // Never leave the user on the splash: fall back to the login screen,
+      // which re-routes signed-in users once the network recovers.
+      debugPrint('Initial route dispatch failed: $e');
+      if (mounted) context.goNamed(AuthenticationWidget.routeName);
     }
   }
 
@@ -562,6 +552,9 @@ class _OneWaySplash extends StatelessWidget {
                       'assets/images/oneway_logo_mark.jpg',
                       width: 112,
                       height: 112,
+                      // Decode at display size instead of full resolution.
+                      cacheWidth: (112 * MediaQuery.devicePixelRatioOf(context))
+                          .round(),
                       fit: BoxFit.cover,
                     ),
                   ),
@@ -768,7 +761,7 @@ class FFParameters {
         state.allParams.entries.where(isAsyncParam).map(
           (param) async {
             final doc = await asyncParams[param.key]!(param.value)
-                .onError((_, __) => null);
+                .onError((_, _) => null);
             if (doc != null) {
               futureParamValues[param.key] = doc;
               return true;
@@ -776,7 +769,7 @@ class FFParameters {
             return false;
           },
         ),
-      ).onError((_, __) => [false]).then((v) => v.every((e) => e));
+      ).onError((_, _) => [false]).then((v) => v.every((e) => e));
 
   dynamic getParam<T>(
     String paramName,

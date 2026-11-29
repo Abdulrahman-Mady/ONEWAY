@@ -5,7 +5,7 @@ import '/flutter_flow/flutter_flow_theme.dart'
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -26,7 +26,6 @@ class _AccountSuspendedWidgetState extends State<AccountSuspendedWidget>
   late Animation<Offset> _slideAnimation;
 
   String _suspensionReason = '';
-  String _suspendedAt = '';
 
   @override
   void initState() {
@@ -222,15 +221,11 @@ class _AccountSuspendedWidgetState extends State<AccountSuspendedWidget>
     );
   }
 
-  Future<void> _contactSupport() async {
-    // Navigate to help/support page
-    context.pushNamed(HelpSupportPageWidget.routeName);
-  }
-
   Future<void> _logout() async {
     await AuthService.instance.signOut();
     if (mounted) {
-      context.pushNamed(AuthenticationWidget.routeName);
+      // Replace the stack so Back cannot return to the suspended screen.
+      context.goNamed(AuthenticationWidget.routeName);
     }
   }
 }

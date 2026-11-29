@@ -3,7 +3,7 @@ import 'dart:async';
 import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart' show FlutterFlowTheme;
 import '/index.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 

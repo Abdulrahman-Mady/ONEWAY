@@ -1,7 +1,7 @@
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'nav_item_widget.dart' show NavItemWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NavItemModel extends FlutterFlowModel<NavItemWidget> {
   @override

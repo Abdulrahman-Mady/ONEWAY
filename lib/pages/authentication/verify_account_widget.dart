@@ -1,12 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '/auth/auth_service.dart' show AuthService;
-import '/auth/firebase_auth/auth_util.dart';
-import '/auth/verification_service.dart'
-    show VerificationService, VerificationStatus;
 import '/components/button/button_widget.dart';
 import '/core/constants/profile_options.dart';
 import '/flutter_flow/flutter_flow_theme.dart' show FlutterFlowTheme;

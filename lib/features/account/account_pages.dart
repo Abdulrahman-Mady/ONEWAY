@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
@@ -197,7 +197,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
                   return ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: reports.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (_, index) {
                       final report = reports[index];
                       final color = _statusColor(report.status, theme);
@@ -963,19 +963,23 @@ class _ReportClarificationSheetState extends State<ReportClarificationSheet> {
                   children: [
                     for (var i = 0; i < _existingPhotoUrls.length; i++)
                       _PhotoThumbTile(
-                        child: Image.network(
-                          _existingPhotoUrls[i],
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const Icon(Icons.image_outlined),
-                        ),
                         onRemove: _saving
                             ? null
                             : () => setState(
                                 () => _existingPhotoUrls.removeAt(i)),
+                        child: Image.network(
+                          _existingPhotoUrls[i],
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.image_outlined),
+                        ),
                       ),
                     for (var i = 0; i < _newPickedPhotos.length; i++)
                       _PhotoThumbTile(
+                        onRemove: _saving
+                            ? null
+                            : () =>
+                                setState(() => _newPickedPhotos.removeAt(i)),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -988,10 +992,6 @@ class _ReportClarificationSheetState extends State<ReportClarificationSheet> {
                             ),
                           ],
                         ),
-                        onRemove: _saving
-                            ? null
-                            : () =>
-                                setState(() => _newPickedPhotos.removeAt(i)),
                       ),
                   ],
                 ),
@@ -1172,7 +1172,7 @@ class NotificationsCenterPage extends StatelessWidget {
                   return ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: notifications.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (_, index) {
                       final notification = notifications[index];
                       final unread = !notification.isRead;
@@ -1669,7 +1669,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
                               ],
                             ),
                             subtitle: Text(
-                                '${contact.relationship.isNotEmpty ? contact.relationship + " • " : ""}${contact.phoneNumber}'),
+                                '${contact.relationship.isNotEmpty ? "${contact.relationship} • " : ""}${contact.phoneNumber}'),
                             trailing: IconButton(
                               tooltip: 'حذف',
                               onPressed: () => contact.reference.delete(),

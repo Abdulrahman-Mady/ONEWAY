@@ -1,7 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'filter_chip_model.dart';
 export 'filter_chip_model.dart';
 
@@ -30,7 +29,6 @@ class _FilterChipWidgetState extends State<FilterChipWidget>
   late FilterChipModel _model;
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
-  late Animation<double> _borderAnimation;
 
   @override
   void initState() {
@@ -41,9 +39,6 @@ class _FilterChipWidgetState extends State<FilterChipWidget>
       vsync: this,
     );
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-    );
-    _borderAnimation = Tween<double>(begin: 0, end: 2).animate(
       CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
     );
   }

@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 // Import AuthService from index to avoid BusinessApplicationStatus conflict
-import '/index.dart' show AuthService, AuthResult, BusinessApplicationStatus;
+import '/index.dart' show AuthService, BusinessApplicationStatus;
 // Import other services directly
 import '/auth/business_registration_service.dart' show BusinessRegistrationService;
 import '/auth/firebase_auth/auth_util.dart';
@@ -173,15 +173,38 @@ class AuthRouter {
     );
   }
 
+  /// Upper bound for resolving the post-login destination. Each Firestore
+  /// call inside [determineRoute] has its own short timeout, but several run
+  /// in sequence; this cap guarantees the user never waits on a spinner or the
+  /// launch splash for longer than this on a slow or blocked network.
+  static const Duration routeResolutionTimeout = Duration(seconds: 12);
+
+  /// Resolves [determineRoute] with an overall timeout. On failure it falls
+  /// back to Home (the user is authenticated; Home and Firestore rules still
+  /// enforce role and verification checks) instead of hanging forever.
+  Future<AuthRoute> _resolveRouteSafely() async {
+    try {
+      return await determineRoute().timeout(routeResolutionTimeout);
+    } catch (e) {
+      debugPrint('AuthRouter.determineRoute failed, falling back to home: $e');
+      if (!_authService.isLoggedIn &&
+          FirebaseAuth.instance.currentUser == null) {
+        return AuthRoute(route: '/login', reason: 'Route resolution failed');
+      }
+      return AuthRoute(route: '/home', reason: 'Route resolution failed: $e');
+    }
+  }
+
   /// Navigate to the appropriate route after login
   Future<void> navigateAfterLogin(BuildContext context) async {
-    final route = await determineRoute();
+    final route = await _resolveRouteSafely();
+    if (!context.mounted) return;
     _navigate(context, route);
   }
 
   /// Navigate to the appropriate route after registration
   Future<void> navigateAfterRegistration(BuildContext context) async {
-    final route = await determineRoute();
+    final route = await _resolveRouteSafely();
     if (!context.mounted) return;
     _navigate(context, route);
   }
@@ -191,10 +214,15 @@ class AuthRouter {
     // Ensure Firestore profile doc exists first
     final fbUser = FirebaseAuth.instance.currentUser;
     if (fbUser != null) {
-      await maybeCreateUser(fbUser);
+      try {
+        await maybeCreateUser(fbUser).timeout(const Duration(seconds: 8));
+      } catch (e) {
+        debugPrint('maybeCreateUser after social login skipped: $e');
+      }
     }
     if (!context.mounted) return;
-    final route = await determineRoute();
+    final route = await _resolveRouteSafely();
+    if (!context.mounted) return;
     _navigate(context, route);
   }
 
@@ -220,13 +248,15 @@ class AuthRouter {
 
   /// Navigate after email verification
   Future<void> navigateAfterEmailVerification(BuildContext context) async {
-    final route = await determineRoute();
+    final route = await _resolveRouteSafely();
+    if (!context.mounted) return;
     _navigate(context, route);
   }
 
   /// Navigate after phone verification
   Future<void> navigateAfterPhoneVerification(BuildContext context) async {
-    final route = await determineRoute();
+    final route = await _resolveRouteSafely();
+    if (!context.mounted) return;
     _navigate(context, route);
   }
 

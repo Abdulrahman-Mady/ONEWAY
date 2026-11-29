@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
@@ -480,7 +480,7 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
                       padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 32),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
-                          (_, __) => Padding(
+                          (_, _) => Padding(
                             padding: const EdgeInsets.only(bottom: 16),
                             child: _ExplorerLoadingSkeleton(theme: theme),
                           ),
@@ -1872,7 +1872,7 @@ class _PlaceCardPhoto extends StatelessWidget {
       return Image.asset(
         asset,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _CategoryGradientArt(
+        errorBuilder: (_, _, _) => _CategoryGradientArt(
           catSpec: catSpec,
           theme: theme,
         ),
@@ -1894,7 +1894,7 @@ class _PlaceCardPhoto extends StatelessWidget {
         if (loadingProgress == null) return child;
         return _CategoryGradientArt(catSpec: catSpec, theme: theme);
       },
-      errorBuilder: (_, __, ___) => _buildFallback(),
+      errorBuilder: (_, _, _) => _buildFallback(),
     );
   }
 }

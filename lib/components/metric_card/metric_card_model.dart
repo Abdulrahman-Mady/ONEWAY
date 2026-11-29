@@ -1,6 +1,6 @@
 import '/flutter_flow/flutter_flow_util.dart';
 import 'metric_card_widget.dart' show MetricCardWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MetricCardModel extends FlutterFlowModel<MetricCardWidget> {
   @override

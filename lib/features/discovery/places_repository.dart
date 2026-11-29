@@ -2,14 +2,14 @@ import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
 
 import '/backend/schema/places_record.dart';
+import '/core/geo/geohash.dart';
 import '/core/network/connectivity_service.dart';
 
 /// Centralized, quota-conscious repository for reading verified accessible
 /// places using:
-/// 1. Geohash spatial radius queries (`geoflutterfire_plus`) for map views.
+/// 1. Geohash spatial radius queries ([GeoRadiusQuery]) for map views.
 /// 2. Shared in-memory TTL caching (5 minutes) so switching between Home, Map,
 ///    Place Explorer, and Voice Assistant costs ZERO extra Firestore reads.
 /// 3. Bounded queries (`.limit(...)`) and Firestore offline cache-first reads.
@@ -30,10 +30,10 @@ class PlacesRepository {
   double? _nearbyLng;
   double? _nearbyRadiusKm;
 
-  /// Builds the standard `geoflutterfire_plus` `{geohash, geopoint}` map to
-  /// store under the `geo` field on every new or updated place document.
+  /// Builds the standard `{geohash, geopoint}` map to store under the `geo`
+  /// field on every new or updated place document.
   static Map<String, dynamic> buildGeoField(double latitude, double longitude) {
-    return GeoFirePoint(GeoPoint(latitude, longitude)).data;
+    return Geohash.geoField(latitude, longitude);
   }
 
   /// Clears all cached place lists (e.g. after Admin creates/edits a place).
@@ -105,7 +105,7 @@ class PlacesRepository {
   }
 
   /// Queries verified places within [radiusKm] around ([latitude], [longitude])
-  /// using Geohashing (`geoflutterfire_plus`), with a spatial TTL cache and
+  /// using Geohashing ([GeoRadiusQuery]), with a spatial TTL cache and
   /// automatic bounded fallback for legacy documents that do not yet carry a
   /// `geo.geohash` field.
   Future<List<PlacesRecord>> getNearbyVerifiedPlaces({
@@ -127,33 +127,28 @@ class PlacesRepository {
 
     List<PlacesRecord> results = const [];
     try {
-      final geoRef = GeoCollectionReference<Map<String, dynamic>>(
-        PlacesRecord.collection,
-      );
-      final geoDocs = await geoRef.fetchWithinWithDistance(
-        center: GeoFirePoint(GeoPoint(latitude, longitude)),
-        radiusInKm: radiusKm,
+      final geoDocs = await GeoRadiusQuery.fetchWithin(
+        collection: PlacesRecord.collection,
+        latitude: latitude,
+        longitude: longitude,
+        radiusKm: radiusKm,
         field: 'geo',
         geopointFrom: (data) {
           final geo = data['geo'];
-          if (geo is Map<String, dynamic> && geo['geopoint'] is GeoPoint) {
+          if (geo is Map && geo['geopoint'] is GeoPoint) {
             return geo['geopoint'] as GeoPoint;
           }
           final loc = data['location'];
-          if (loc is GeoPoint) return loc;
-          return const GeoPoint(30.0444, 31.2357);
+          return loc is GeoPoint ? loc : null;
         },
         queryBuilder: (q) =>
             q.where('verification_status', isEqualTo: 'verified'),
-        strictMode: true,
-        isCacheFirst: !forceRefresh,
+        cacheFirst: !forceRefresh,
       );
 
       if (geoDocs.isNotEmpty) {
-        geoDocs.sort((a, b) => a.distanceFromCenterInKm
-            .compareTo(b.distanceFromCenterInKm));
         results = geoDocs
-            .map((g) => PlacesRecord.fromSnapshot(g.documentSnapshot))
+            .map((g) => PlacesRecord.fromSnapshot(g.snapshot))
             .where((p) => p.location != null)
             .toList(growable: false);
       }

@@ -8,7 +8,7 @@ import '/index.dart';
 import '/l10n/app_strings.dart';
 import '/widgets/responsive_layout.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'emergency_s_o_s_model.dart';
 export 'emergency_s_o_s_model.dart';

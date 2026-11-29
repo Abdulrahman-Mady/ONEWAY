@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -114,6 +114,8 @@ class OnewayBrandLockup extends StatelessWidget {
         'assets/images/app_icon_1024.png',
         width: iconSize,
         height: iconSize,
+        // The source is 1024x1024 (~4 MB decoded); decode at display size.
+        cacheWidth: (iconSize * MediaQuery.devicePixelRatioOf(context)).round(),
         fit: BoxFit.cover,
       ),
     );

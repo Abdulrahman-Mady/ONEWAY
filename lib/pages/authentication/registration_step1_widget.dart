@@ -1,13 +1,10 @@
-import '/auth/auth_service.dart';
 import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RegistrationStep1Widget extends StatefulWidget {
   const RegistrationStep1Widget({super.key});
@@ -244,7 +241,6 @@ class _RegistrationStep1WidgetState extends State<RegistrationStep1Widget>
       children: List.generate(3, (index) {
         final step = index + 1;
         final isActive = step <= currentStep;
-        final isCurrent = step == currentStep;
 
         return Expanded(
           child: Row(

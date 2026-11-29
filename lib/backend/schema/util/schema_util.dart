@@ -1,13 +1,13 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:from_css_color/from_css_color.dart';
 
 import '/backend/schema/enums/enums.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 
 export 'package:collection/collection.dart' show ListEquality;
-export 'package:flutter/material.dart' show Color, Colors;
+export 'package:material_ui/material_ui.dart' show Color, Colors;
 export 'package:from_css_color/from_css_color.dart';
 export '/backend/schema/enums/enums.dart' show FFEnumExtensions;
 
@@ -27,7 +27,7 @@ dynamic deserializeStructParam<T>(
   if (param == null) {
     return null;
   } else if (isList) {
-    final paramValues;
+    final Object? paramValues;
     try {
       paramValues = param is Iterable ? param : json.decode(param);
     } catch (e) {

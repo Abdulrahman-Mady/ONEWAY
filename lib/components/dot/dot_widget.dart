@@ -1,7 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'dot_model.dart';
 export 'dot_model.dart';
 
@@ -27,7 +26,6 @@ class _DotWidgetState extends State<DotWidget>
     with SingleTickerProviderStateMixin {
   late DotModel _model;
   late AnimationController _animationController;
-  late Animation<double> _scaleAnimation;
   late Animation<double> _widthAnimation;
 
   @override
@@ -37,9 +35,6 @@ class _DotWidgetState extends State<DotWidget>
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
     );
     _widthAnimation = Tween<double>(begin: 8.0, end: 24.0).animate(
       CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),

@@ -1,14 +1,12 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' as ll;
 
 import '/auth/firebase_auth/auth_util.dart';
-import '/auth/verification_service.dart';
 import '/backend/backend.dart';
 import '/components/button/button_widget.dart';
 import '/core/analytics/analytics_service.dart';

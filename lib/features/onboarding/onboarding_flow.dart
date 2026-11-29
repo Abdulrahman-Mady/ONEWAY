@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,7 +11,6 @@ import '/backend/schema/structs/accessibility_features_struct.dart';
 import '/backend/schema/users_record.dart';
 import '/core/analytics/analytics_service.dart';
 import '/core/constants/app_constants.dart';
-import '/core/theme/oneway_theme.dart';
 import '/core/utils/a11y_utils.dart';
 import '/features/accessibility/accessibility_score.dart';
 import '/flutter_flow/flutter_flow_theme.dart';

@@ -2,10 +2,8 @@ import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class BusinessRegistrationStep3Widget extends StatefulWidget {
@@ -482,10 +480,5 @@ class _BusinessRegistrationStep3WidgetState extends State<BusinessRegistrationSt
   OutlineInputBorder _focusedInputBorder(FlutterFlowTheme theme) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(theme.designToken.radius.xl),
         borderSide: BorderSide(color: theme.primary, width: 2),
-      );
-
-  OutlineInputBorder _errorInputBorder(FlutterFlowTheme theme) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(theme.designToken.radius.xl),
-        borderSide: BorderSide(color: theme.error, width: 1.5),
       );
 }

@@ -97,7 +97,7 @@ class PushNotificationService {
       );
 
       await _localNotifications.initialize(
-        initSettings,
+        settings: initSettings,
         onDidReceiveNotificationResponse: (_) {
           _onOpenNotifications?.call();
         },
@@ -130,6 +130,10 @@ class PushNotificationService {
         _fcmOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen((_) {
           _onOpenNotifications?.call();
         });
+        // Cloud Functions still deliver with classic FCM registration tokens
+        // (sendEachForMulticast), so keep the token API until the backend is
+        // migrated to the new FID-based register()/onRegistered flow.
+        // ignore: deprecated_member_use
         _tokenRefreshSub = messaging.onTokenRefresh.listen((token) {
           if (_currentUid != null && _enabled) {
             _persistToken(_currentUid!, token);
@@ -246,6 +250,8 @@ class PushNotificationService {
   Future<void> _syncCurrentFcmToken(String uid) async {
     if (Firebase.apps.isEmpty) return;
     try {
+      // See note on onTokenRefresh above (backend uses registration tokens).
+      // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.trim().isNotEmpty) {
         await _persistToken(uid, token.trim());
@@ -350,10 +356,10 @@ class PushNotificationService {
         ),
       );
       await _localNotifications.show(
-        id,
-        title,
-        body,
-        details,
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details,
         payload: payload,
       );
     } catch (e) {

@@ -23,13 +23,14 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.50.1
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Static analysis
-        run: flutter analyze --no-fatal-infos
+      - name: Static analysis (zero issues policy)
+        run: flutter analyze
 
       - name: Run unit and widget tests
         run: flutter test --coverage

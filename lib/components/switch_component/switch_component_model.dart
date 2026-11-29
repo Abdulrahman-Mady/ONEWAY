@@ -1,6 +1,6 @@
 import '/flutter_flow/flutter_flow_util.dart';
 import 'switch_component_widget.dart' show SwitchComponentWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SwitchComponentModel extends FlutterFlowModel<SwitchComponentWidget> {
   ///  State fields for stateful widgets in this component.

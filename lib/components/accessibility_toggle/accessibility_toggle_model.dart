@@ -1,7 +1,7 @@
 import '/components/switch_component/switch_component_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'accessibility_toggle_widget.dart' show AccessibilityToggleWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AccessibilityToggleModel
     extends FlutterFlowModel<AccessibilityToggleWidget> {

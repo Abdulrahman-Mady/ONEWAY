@@ -7,7 +7,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/backend/schema/users_record.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lets the signed-in user edit their own profile fields. Writes go
 /// straight to the Firestore users document (the same document the app
@@ -289,7 +289,7 @@ class _EditProfileWidgetState extends State<EditProfileWidget> {
                       setState(() {
                         _selectedMobility = v;
                         final opt = MobilityProfileOption.resolveOption(v);
-                        if (opt != null && opt.defaultAccessNeeds.isNotEmpty) {
+                        if (opt.defaultAccessNeeds.isNotEmpty) {
                           _selectedAccessNeeds = opt.defaultAccessNeeds.toSet();
                         }
                       });
@@ -383,7 +383,7 @@ class _EditProfileWidgetState extends State<EditProfileWidget> {
     required ValueChanged<String?> onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon, color: theme.onSurfaceVariant, size: 22),

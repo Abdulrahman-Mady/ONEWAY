@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '/core/analytics/analytics_service.dart';
 import '/core/constants/app_constants.dart';
@@ -269,7 +269,7 @@ class _B2bVerificationDashboardViewState
                               ? Image.network(
                                   widget.venuePhotoUrl,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(
+                                  errorBuilder: (_, _, _) => Container(
                                     color: theme.primary.withValues(alpha: 0.12),
                                     child: Icon(Icons.storefront_rounded,
                                         color: theme.primary, size: 30),
@@ -876,7 +876,7 @@ class _B2bVerificationDashboardViewState
       key: const Key('b2b_branches_list'),
       padding: EdgeInsets.all(hPad),
       itemCount: snap.branches.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final branch = snap.branches[index];
         final compat = AccessibilityScorer.evaluateFeatures(branch.features);

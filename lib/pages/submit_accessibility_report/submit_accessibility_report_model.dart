@@ -6,7 +6,7 @@ import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
 import 'submit_accessibility_report_widget.dart'
     show SubmitAccessibilityReportWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SubmitAccessibilityReportModel
     extends FlutterFlowModel<SubmitAccessibilityReportWidget> {

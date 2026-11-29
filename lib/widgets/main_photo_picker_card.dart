@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '/core/utils/image_compression_service.dart';
@@ -165,7 +165,7 @@ class MainPhotoPickerCard extends StatelessWidget {
                         Image.network(
                           imageUrl!.trim(),
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _EmptyPhotoPlaceholder(
+                          errorBuilder: (_, _, _) => _EmptyPhotoPlaceholder(
                             theme: theme,
                             subtitle: effectiveSubtitle,
                           ),

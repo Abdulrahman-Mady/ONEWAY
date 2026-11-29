@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '/backend/schema/places_record.dart';
 import '/core/utils/arabic_normalizer.dart';

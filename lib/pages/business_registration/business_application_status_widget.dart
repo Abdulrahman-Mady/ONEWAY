@@ -4,10 +4,8 @@ import '/core/constants/app_constants.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BusinessApplicationStatusWidget extends StatefulWidget {
   const BusinessApplicationStatusWidget({super.key});

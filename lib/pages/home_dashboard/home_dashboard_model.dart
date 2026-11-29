@@ -5,7 +5,7 @@ import '/components/place_card/place_card_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'home_dashboard_widget.dart' show HomeDashboardWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class HomeDashboardModel extends FlutterFlowModel<HomeDashboardWidget> {
   ///  State fields for stateful widgets in this page.

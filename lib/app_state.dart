@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show ChangeNotifier, VoidCallback;
+import 'package:material_ui/material_ui.dart' show ChangeNotifier, VoidCallback;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FFAppState extends ChangeNotifier {
@@ -117,11 +117,7 @@ class FFAppState extends ChangeNotifier {
   }
 
   /// App state demoReportDescriptions
-  List<String> _demoReportDescriptions = [];
-  List<String> get demoReportDescriptions => _demoReportDescriptions;
-  set demoReportDescriptions(List<String> value) {
-    _demoReportDescriptions = value;
-  }
+  List<String> demoReportDescriptions = [];
 
   void addToDemoReportDescriptions(String value) {
     demoReportDescriptions.add(value);
@@ -139,7 +135,7 @@ class FFAppState extends ChangeNotifier {
     int index,
     String Function(String) updateFn,
   ) {
-    demoReportDescriptions[index] = updateFn(_demoReportDescriptions[index]);
+    demoReportDescriptions[index] = updateFn(demoReportDescriptions[index]);
   }
 
   void insertAtIndexInDemoReportDescriptions(int index, String value) {
@@ -147,11 +143,7 @@ class FFAppState extends ChangeNotifier {
   }
 
   /// App state favoritePlaceIds
-  List<String> _favoritePlaceIds = [];
-  List<String> get favoritePlaceIds => _favoritePlaceIds;
-  set favoritePlaceIds(List<String> value) {
-    _favoritePlaceIds = value;
-  }
+  List<String> favoritePlaceIds = [];
 
   void addToFavoritePlaceIds(String value) {
     favoritePlaceIds.add(value);
@@ -169,7 +161,7 @@ class FFAppState extends ChangeNotifier {
     int index,
     String Function(String) updateFn,
   ) {
-    favoritePlaceIds[index] = updateFn(_favoritePlaceIds[index]);
+    favoritePlaceIds[index] = updateFn(favoritePlaceIds[index]);
   }
 
   void insertAtIndexInFavoritePlaceIds(int index, String value) {

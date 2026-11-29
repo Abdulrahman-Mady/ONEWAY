@@ -21,7 +21,7 @@ import '/widgets/offline_status_banner.dart';
 import '/widgets/responsive_layout.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_debounce/easy_debounce.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'submit_accessibility_report_model.dart';
 export 'submit_accessibility_report_model.dart';
 
@@ -649,7 +649,7 @@ class _SubmitAccessibilityReportWidgetState
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: matches.length,
-                separatorBuilder: (_, __) =>
+                separatorBuilder: (_, _) =>
                     Divider(height: 1, color: theme.divider),
                 itemBuilder: (context, index) {
                   final item = matches[index];
@@ -811,7 +811,7 @@ class _SubmitAccessibilityReportWidgetState
         'problemCategory': category,
         'description': desc,
         'photo_urls': uploadedUrls,
-        if (reportLocation != null) 'location': reportLocation,
+        'location': ?reportLocation,
         'status': 'new',
         'created_at': FieldValue.serverTimestamp(),
       }).timeout(const Duration(seconds: 15));
@@ -926,7 +926,7 @@ class _PlaceHeaderCard extends StatelessWidget {
                       fadeInDuration: const Duration(milliseconds: 200),
                       imageUrl: place!.photoUrl,
                       fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => _fallbackBadge(),
+                      errorWidget: (_, _, _) => _fallbackBadge(),
                     )
                   : _fallbackBadge(),
             ),

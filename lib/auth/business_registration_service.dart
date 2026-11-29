@@ -166,10 +166,10 @@ class BusinessRegistrationService {
           'city': data.city!.trim(),
         if (data.openingHours != null && data.openingHours!.trim().isNotEmpty)
           'opening_hours': data.openingHours!.trim(),
-        if (cleanWebsite != null) 'website': cleanWebsite,
+        'website': ?cleanWebsite,
         if (data.amenities != null)
           'amenities': data.amenities!.take(20).toList(),
-        if (resolvedPhotoUrl != null) 'photo_url': resolvedPhotoUrl,
+        'photo_url': ?resolvedPhotoUrl,
         if (entrancePhotoUrl != null && entrancePhotoUrl.trim().isNotEmpty)
           'entrance_photo_url': entrancePhotoUrl.trim(),
         if (elevatorPhotoUrl != null && elevatorPhotoUrl.trim().isNotEmpty)
@@ -355,7 +355,7 @@ class BusinessRegistrationService {
         if (city != null) 'city': city.trim(),
         if (openingHours != null) 'opening_hours': openingHours.trim(),
         if (website != null) 'website': website.trim(),
-        if (location != null) 'location': location,
+        'location': ?location,
         if (photoUrl != null) 'photo_url': photoUrl.trim(),
         if (photoUrl != null) 'logoUrl': photoUrl.trim(),
         if (entrancePhotoUrl != null)
@@ -364,8 +364,7 @@ class BusinessRegistrationService {
           'elevator_photo_url': elevatorPhotoUrl.trim(),
         if (restroomPhotoUrl != null)
           'restroom_photo_url': restroomPhotoUrl.trim(),
-        if (accessibilityFeatures != null)
-          'accessibility_features': accessibilityFeatures,
+        'accessibility_features': ?accessibilityFeatures,
         if (amenities != null)
           'amenities': amenities.where((a) => a.trim().isNotEmpty).take(20).toList(),
         if (currentStatus == 'rejected') 'status': 'pending',

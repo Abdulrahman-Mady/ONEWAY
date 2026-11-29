@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Crisp vector-painted official 4-color Google 'G' mark (zero external PNG dependency).
 class GoogleLogoIcon extends StatelessWidget {

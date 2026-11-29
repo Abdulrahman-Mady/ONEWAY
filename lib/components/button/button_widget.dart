@@ -1,8 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:percent_indicator/percent_indicator.dart';
+import 'package:material_ui/material_ui.dart';
 import 'button_model.dart';
 export 'button_model.dart';
 
@@ -152,8 +150,9 @@ class _ButtonWidgetState extends State<ButtonWidget>
         break;
     }
 
-    // Adjust for disabled state
-    if (disabled) {
+    // Adjust for disabled state. A *loading* button keeps its brand colors so
+    // the progress spinner stays clearly visible; it only blocks taps.
+    if (widget.disabled) {
       backgroundColor = isDark
           ? theme.onSurface.withValues(alpha: 0.12)
           : theme.onSurface.withValues(alpha: 0.12);
@@ -242,7 +241,7 @@ class _ButtonWidgetState extends State<ButtonWidget>
       onTapCancel: _handleTapCancel,
       onTap: disabled ? null : widget.onPressed,
       child: AnimatedOpacity(
-        opacity: disabled ? 0.6 : 1.0,
+        opacity: widget.disabled ? 0.6 : 1.0,
         duration: theme.designToken.animation.fast,
         child: buttonChild,
       ),
@@ -250,12 +249,16 @@ class _ButtonWidgetState extends State<ButtonWidget>
   }
 
   Widget _buildLoadingIndicator(Color color, double size) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CircularProgressIndicator(
-        strokeWidth: 2,
-        valueColor: AlwaysStoppedAnimation<Color>(color),
+    // Center gives the SizedBox loose constraints; full-width buttons pass
+    // tight constraints that otherwise stretch the spinner into an ellipse.
+    return Center(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          valueColor: AlwaysStoppedAnimation<Color>(color),
+        ),
       ),
     );
   }

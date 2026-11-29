@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../auth_manager.dart';
 
 import '/backend/backend.dart';
-import 'anonymous_auth.dart';
 import 'apple_auth.dart';
 import 'email_auth.dart';
 import 'firebase_user_provider.dart';
@@ -48,33 +47,26 @@ class FirebaseAuthManager extends AuthManager
         JwtSignInManager,
         GithubSignInManager,
         PhoneSignInManager {
-  // Set when using phone verification (after phone number is provided).
-  String? _phoneAuthVerificationCode;
-  // Set when using phone sign in in web mode (ignored otherwise).
-  ConfirmationResult? _webPhoneAuthConfirmationResult;
   FirebasePhoneAuthManager phoneAuthManager = FirebasePhoneAuthManager();
 
   @override
-  Future signOut() {
-    return FirebaseAuth.instance.signOut();
+  Future signOut() async {
+    await signOutWithGoogle();
+    await FirebaseAuth.instance.signOut();
   }
 
   @override
   Future deleteUser(BuildContext context) async {
     try {
       if (!loggedIn) {
-        print('Error: delete user attempted with no logged in user!');
+        debugPrint('Error: delete user attempted with no logged in user!');
         return;
       }
       await currentUser?.delete();
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'requires-recent-login') {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  'Too long since most recent sign in. Sign in again before deleting your account.')),
-        );
+      if (e.code == 'requires-recent-login' && context.mounted) {
+        _showAuthError(context,
+            'لأمان حسابك، سجّل الخروج ثم ادخل مرة أخرى قبل حذف الحساب.');
       }
     }
   }
@@ -86,39 +78,32 @@ class FirebaseAuthManager extends AuthManager
   }) async {
     try {
       if (!loggedIn) {
-        print('Error: update email attempted with no logged in user!');
+        debugPrint('Error: update email attempted with no logged in user!');
         return;
       }
       await currentUser?.updateEmail(email);
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'requires-recent-login') {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  'Too long since most recent sign in. Sign in again before updating your email.')),
-        );
+      if (e.code == 'requires-recent-login' && context.mounted) {
+        _showAuthError(context,
+            'لأمان حسابك، سجّل الخروج ثم ادخل مرة أخرى قبل تغيير البريد.');
       }
     }
   }
 
-  @override
   Future updatePassword({
     required String newPassword,
     required BuildContext context,
   }) async {
     try {
       if (!loggedIn) {
-        print('Error: update password attempted with no logged in user!');
+        debugPrint('Error: update password attempted with no logged in user!');
         return;
       }
       await currentUser?.updatePassword(newPassword);
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'requires-recent-login') {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.message!}')),
-        );
+      if (e.code == 'requires-recent-login' && context.mounted) {
+        _showAuthError(context,
+            'لأمان حسابك، سجّل الخروج ثم ادخل مرة أخرى قبل تغيير كلمة المرور.');
       }
     }
   }
@@ -330,19 +315,40 @@ class FirebaseAuthManager extends AuthManager
       return null;
     } on FirebaseAuthException catch (e) {
       final errorMsg = switch (e.code) {
-        'email-already-in-use' =>
-          'Error: The email is already in use by a different account',
+        'email-already-in-use' || 'account-exists-with-different-credential' =>
+          'هذا البريد مسجّل بالفعل بطريقة دخول أخرى. سجّل الدخول بالبريد وكلمة المرور.',
         'INVALID_LOGIN_CREDENTIALS' ||
         'invalid-login-credentials' ||
         'invalid-credential' =>
-          'Error: The supplied auth credential is incorrect, malformed or has expired',
-        _ => 'Error: ${e.message!}',
+          'بيانات الدخول غير صحيحة أو منتهية الصلاحية. حاول مرة أخرى.',
+        'network-request-failed' =>
+          'لا يوجد اتصال بالإنترنت. تحقّق من الشبكة ثم حاول مرة أخرى.',
+        'user-disabled' => 'تم إيقاف هذا الحساب. تواصل مع الدعم.',
+        'operation-not-allowed' =>
+          'طريقة الدخول هذه غير مفعّلة حالياً. استخدم البريد وكلمة المرور.',
+        _ => 'تعذّر تسجيل الدخول (${e.code}). حاول مرة أخرى.',
       };
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMsg)),
+      if (context.mounted) _showAuthError(context, errorMsg);
+      return null;
+    } catch (e) {
+      // Google / Apple SDK errors (e.g. missing SHA-1 in Firebase, no Google
+      // Play services) must never escape as unhandled exceptions.
+      debugPrint('$authProvider sign-in failed: $e');
+      if (!context.mounted) return null;
+      _showAuthError(
+        context,
+        authProvider == 'GOOGLE'
+            ? 'تعذّر تسجيل الدخول بحساب Google حالياً. حاول مرة أخرى أو استخدم البريد وكلمة المرور.'
+            : 'تعذّر تسجيل الدخول حالياً. حاول مرة أخرى.',
       );
       return null;
     }
+  }
+
+  void _showAuthError(BuildContext context, String message) {
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
   }
 }

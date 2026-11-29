@@ -363,7 +363,7 @@ class AnalyticsService {
 
   Future<void> logOnboardingSkipped({int? step}) => _emit(
         AnalyticsEvents.onboardingSkipped,
-        {if (step != null) 'step': step},
+        {'step': ?step},
       );
 
   Future<void> logOnboardingPermissionPrompted({

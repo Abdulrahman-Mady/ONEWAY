@@ -29,8 +29,8 @@ final appStateProvider = Provider<FFAppState>((ref) {
 
 /// Provider for user analytics properties synchronized with Firebase Analytics.
 final userAnalyticsProvider =
-    StateNotifierProvider<UserAnalyticsNotifier, UserAnalyticsState>(
-  (ref) => UserAnalyticsNotifier(ref.read(analyticsProvider)),
+    NotifierProvider<UserAnalyticsNotifier, UserAnalyticsState>(
+  UserAnalyticsNotifier.new,
 );
 
 /// State for user-level analytics attributes.
@@ -75,11 +75,12 @@ class UserAnalyticsState {
 }
 
 /// Notifier that syncs user properties to [AnalyticsService].
-class UserAnalyticsNotifier extends StateNotifier<UserAnalyticsState> {
-  UserAnalyticsNotifier(this._analytics)
-      : super(UserAnalyticsState(analyticsEnabled: _analytics.isEnabled));
+class UserAnalyticsNotifier extends Notifier<UserAnalyticsState> {
+  AnalyticsService get _analytics => ref.read(analyticsProvider);
 
-  final AnalyticsService _analytics;
+  @override
+  UserAnalyticsState build() =>
+      UserAnalyticsState(analyticsEnabled: ref.watch(analyticsProvider).isEnabled);
 
   Future<void> updateMobilityType(String mobilityType) async {
     final canonical = MobilityProfileOption.canonicalIdFor(mobilityType);

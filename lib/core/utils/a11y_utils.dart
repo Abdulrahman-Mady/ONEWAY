@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 
 /// Accessibility (WCAG 2.2 AA) and reduced-motion utilities for ONEWAY.
@@ -13,7 +13,7 @@ class A11yUtils {
     if (trimmed.isEmpty) return;
     try {
       final dir = Directionality.maybeOf(context) ?? TextDirection.rtl;
-      SemanticsService.announce(trimmed, dir);
+      SemanticsService.sendAnnouncement(View.of(context), trimmed, dir);
     } catch (_) {
       // Safe no-op in headless widget test environments.
     }

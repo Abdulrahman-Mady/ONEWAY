@@ -2,7 +2,7 @@ import '/components/assistant_suggestion/assistant_suggestion_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'voice_assistant_interface_widget.dart'
     show VoiceAssistantInterfaceWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class VoiceAssistantInterfaceModel
     extends FlutterFlowModel<VoiceAssistantInterfaceWidget> {

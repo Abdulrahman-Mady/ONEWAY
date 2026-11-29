@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '/features/onboarding/onboarding_flow.dart';
 import '/flutter_flow/flutter_flow_util.dart';

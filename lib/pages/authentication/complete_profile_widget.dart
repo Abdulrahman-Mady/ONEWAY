@@ -1,9 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
-import '/auth/verification_service.dart';
 import '/backend/schema/users_record.dart';
 import '/components/button/button_widget.dart';
 import '/core/analytics/analytics_service.dart';
@@ -11,7 +9,6 @@ import '/core/constants/app_constants.dart';
 import '/core/constants/profile_options.dart';
 import '/flutter_flow/flutter_flow_theme.dart' show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
 
 class CompleteProfileWidget extends StatefulWidget {
@@ -117,7 +114,7 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
       _selectedAccessNeeds = savedNeeds.toSet();
     } else if (_selectedMobility != null) {
       final opt = MobilityProfileOption.resolveOption(_selectedMobility);
-      if (opt != null && opt.defaultAccessNeeds.isNotEmpty) {
+      if (opt.defaultAccessNeeds.isNotEmpty) {
         _selectedAccessNeeds = opt.defaultAccessNeeds.toSet();
       }
     }
@@ -233,8 +230,7 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
                                   _selectedMobility = v;
                                   final opt =
                                       MobilityProfileOption.resolveOption(v);
-                                  if (opt != null &&
-                                      opt.defaultAccessNeeds.isNotEmpty) {
+                                  if (opt.defaultAccessNeeds.isNotEmpty) {
                                     _selectedAccessNeeds =
                                         opt.defaultAccessNeeds.toSet();
                                   }

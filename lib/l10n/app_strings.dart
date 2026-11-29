@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lightweight bilingual helper (Arabic / English) for ONEWAY.
 /// Reads the active locale from `Localizations.localeOf(context)` so every

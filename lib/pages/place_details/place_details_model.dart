@@ -5,7 +5,7 @@ import '/components/slider/slider_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'place_details_widget.dart' show PlaceDetailsWidget;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PlaceDetailsModel extends FlutterFlowModel<PlaceDetailsWidget> {
   ///  Local state fields for this page.

@@ -15,7 +15,7 @@ import '/index.dart';
 import '/l10n/app_strings.dart';
 import '/widgets/responsive_layout.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'home_dashboard_model.dart';
 export 'home_dashboard_model.dart';
 
@@ -348,33 +348,6 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
         ),
       ),
     );
-  }
-
-  Future<void> _confirmLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content:
-            const Text('هل أنت متأكد أنك تريد تسجيل الخروج من حسابك؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('تسجيل الخروج'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    GoRouter.of(context).prepareAuthEvent();
-    await authManager.signOut();
-    if (context.mounted) {
-      context.goNamedAuth(AuthenticationWidget.routeName, context.mounted);
-    }
   }
 
   Widget _buildHeroHeader(FlutterFlowTheme theme) {
@@ -794,7 +767,7 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 itemCount: places.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                separatorBuilder: (_, _) => const SizedBox(width: 16),
                 itemBuilder: (context, i) =>
                     _NearbyPlaceCard(place: places[i], theme: theme),
               );
@@ -1261,9 +1234,8 @@ class _HeroActionButton extends StatelessWidget {
   const _HeroActionButton({
     required this.icon,
     required this.tooltip,
-    this.backgroundColor,
     required this.onTap,
-  });
+  }) : backgroundColor = null;
 
   final IconData icon;
   final String tooltip;
@@ -1474,7 +1446,7 @@ class _NearbyPlaceCard extends StatelessWidget {
                         ? CachedNetworkImage(
                             imageUrl: photoUrl,
                             fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) => Image.asset(
+                            errorWidget: (_, _, _) => Image.asset(
                               fallbackAsset,
                               fit: BoxFit.cover,
                             ),

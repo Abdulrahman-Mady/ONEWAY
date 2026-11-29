@@ -1,13 +1,10 @@
-import '/auth/auth_service.dart';
-import '/auth/verification_service.dart';
 import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RegistrationStep2Widget extends StatefulWidget {
   const RegistrationStep2Widget({super.key});
@@ -36,8 +33,6 @@ class _RegistrationStep2WidgetState extends State<RegistrationStep2Widget>
 
   bool _emailVerified = false;
   bool _phoneVerified = false;
-  bool _emailCodeSent = false;
-  bool _phoneCodeSent = false;
   bool _isLoading = false;
   int _emailResendTimer = 0;
   int _phoneResendTimer = 0;
@@ -125,7 +120,6 @@ class _RegistrationStep2WidgetState extends State<RegistrationStep2Widget>
     if (!mounted) return;
     setState(() {
       _isLoading = false;
-      _emailCodeSent = result.success;
       _emailResendTimer = 60;
     });
 
@@ -150,7 +144,6 @@ class _RegistrationStep2WidgetState extends State<RegistrationStep2Widget>
     if (!mounted) return;
     setState(() {
       _isLoading = false;
-      _phoneCodeSent = result.success;
       _phoneResendTimer = 60;
     });
 
@@ -374,7 +367,6 @@ class _RegistrationStep2WidgetState extends State<RegistrationStep2Widget>
       children: List.generate(3, (index) {
         final step = index + 1;
         final isActive = step <= currentStep;
-        final isCurrent = step == currentStep;
 
         return Expanded(
           child: Row(
@@ -515,7 +507,7 @@ class _RegistrationStep2WidgetState extends State<RegistrationStep2Widget>
                     onPressed: _emailResendTimer > 0 ? null : _sendEmailCode,
                     child: Text(
                       _emailResendTimer > 0
-                          ? 'إعادة الإرسال خلال ${_emailResendTimer}ث'
+                          ? 'إعادة الإرسال خلال $_emailResendTimerث'
                           : 'لم تستلم الرمز؟ أرسل مجدداً',
                       style: theme.labelMedium.copyWith(
                         fontSize: 13,
@@ -652,7 +644,7 @@ class _RegistrationStep2WidgetState extends State<RegistrationStep2Widget>
                     onPressed: _phoneResendTimer > 0 ? null : _sendPhoneCode,
                     child: Text(
                       _phoneResendTimer > 0
-                          ? 'إعادة الإرسال خلال ${_phoneResendTimer}ث'
+                          ? 'إعادة الإرسال خلال $_phoneResendTimerث'
                           : 'لم تستلم الرمز؟ أرسل مجدداً',
                       style: theme.labelMedium.copyWith(
                         fontSize: 13,

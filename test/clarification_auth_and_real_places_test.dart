@@ -1,8 +1,7 @@
 // ignore_for_file: subtype_of_sealed_class
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:one_way_egypt/backend/schema/accessibility_reports_record.dart';
@@ -15,6 +14,8 @@ import 'package:one_way_egypt/features/discovery/place_deduplication_service.dar
 import 'package:one_way_egypt/flutter_flow/flutter_flow_theme.dart';
 import 'package:one_way_egypt/pages/submit_accessibility_report/submit_accessibility_report_widget.dart';
 
+// Test double that records the last update payload; mutability is intended.
+// ignore: must_be_immutable
 class _CapturingReportRef implements DocumentReference<Map<String, dynamic>> {
   _CapturingReportRef(this.id);
 

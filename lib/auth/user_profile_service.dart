@@ -1,11 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '/backend/backend.dart';
-import '/backend/schema/users_record.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/core/constants/profile_options.dart';
 import '/core/network/connectivity_service.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 /// Service for managing user profiles in Firestore.
 /// Handles profile creation, updates, and queries.
@@ -13,8 +12,6 @@ class UserProfileService {
   UserProfileService._();
   static final UserProfileService instance = UserProfileService._();
 
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
 
   /// Collection reference
   CollectionReference get _usersCollection => UsersRecord.collection;
@@ -145,7 +142,7 @@ class UserProfileService {
       await _usersCollection.doc(uid).update(updates);
       return true;
     } on FirebaseException catch (e) {
-      print('Error updating profile: ${e.message}');
+      debugPrint('Error updating profile: ${e.message}');
       return false;
     }
   }
@@ -261,7 +258,7 @@ class UserProfileService {
 
       return users.take(limit).toList();
     } on FirebaseException catch (e) {
-      print('Error searching users: ${e.message}');
+      debugPrint('Error searching users: ${e.message}');
       return [];
     }
   }
@@ -279,7 +276,7 @@ class UserProfileService {
 
       return snapshot.docs.map(UsersRecord.fromSnapshot).toList();
     } on FirebaseException catch (e) {
-      print('Error getting users by role: ${e.message}');
+      debugPrint('Error getting users by role: ${e.message}');
       return [];
     }
   }
@@ -293,7 +290,7 @@ class UserProfileService {
           .get();
       return count.count ?? 0;
     } on FirebaseException catch (e) {
-      print('Error getting user count: ${e.message}');
+      debugPrint('Error getting user count: ${e.message}');
       return 0;
     }
   }
@@ -304,7 +301,7 @@ class UserProfileService {
       await _usersCollection.doc(uid).delete();
       return true;
     } on FirebaseException catch (e) {
-      print('Error deleting profile: ${e.message}');
+      debugPrint('Error deleting profile: ${e.message}');
       return false;
     }
   }
@@ -318,7 +315,7 @@ class UserProfileService {
       });
       return true;
     } on FirebaseException catch (e) {
-      print('Error setting user role: ${e.message}');
+      debugPrint('Error setting user role: ${e.message}');
       return false;
     }
   }

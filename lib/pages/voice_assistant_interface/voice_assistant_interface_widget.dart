@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -640,7 +640,8 @@ class _VoiceAssistantInterfaceWidgetState
       if (!_voiceMuted && response.spokenText.isNotEmpty) {
         _speak(response.spokenText, isEnglish: response.isEnglish);
       } else if (_voiceMuted && response.replyText.isNotEmpty && mounted) {
-        SemanticsService.announce(
+        SemanticsService.sendAnnouncement(
+          View.of(context),
           response.replyText,
           response.isEnglish ? TextDirection.ltr : TextDirection.rtl,
         );
@@ -2190,7 +2191,7 @@ class _AmbientVoicePresence extends StatelessWidget {
         onTap: onTap,
         child: AnimatedBuilder(
           animation: controller,
-          builder: (_, __) {
+          builder: (_, _) {
             final pulse = reducedMotion ? 0.35 : controller.value;
             final energy = isListening
                 ? (0.45 + soundLevel * 0.55)
@@ -2333,7 +2334,7 @@ class _PrimaryMicButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedBuilder(
           animation: controller,
-          builder: (_, __) {
+          builder: (_, _) {
             final pulse = reducedMotion ? 0.25 : controller.value;
             final amp = isListening
                 ? (0.45 + soundLevel * 0.55)
@@ -2847,7 +2848,7 @@ class _EnrichedPlaceCard extends StatelessWidget {
                             [
                               if (place.category.isNotEmpty) place.category,
                               if (place.city.isNotEmpty) place.city,
-                              if (distanceLabel != null) distanceLabel,
+                              ?distanceLabel,
                             ].join(' • '),
                             style: theme.bodySmall.copyWith(
                               fontSize: 12,

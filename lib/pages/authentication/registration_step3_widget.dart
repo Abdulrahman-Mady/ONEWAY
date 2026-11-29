@@ -1,15 +1,11 @@
-import '/auth/auth_service.dart'
-    show AuthService;
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/emergency_contacts_record.dart';
 import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class RegistrationStep3Widget extends StatefulWidget {
@@ -350,7 +346,7 @@ class _RegistrationStep3WidgetState extends State<RegistrationStep3Widget>
 
   Widget _buildGenderField(FlutterFlowTheme theme) {
     return DropdownButtonFormField<String>(
-      value: _selectedGender,
+      initialValue: _selectedGender,
       decoration: InputDecoration(
         labelText: 'النوع',
         prefixIcon: Icon(Icons.person_outline_rounded, color: theme.onSurfaceVariant, size: 22),
@@ -378,7 +374,7 @@ class _RegistrationStep3WidgetState extends State<RegistrationStep3Widget>
     required ValueChanged<String?> onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon, color: theme.onSurfaceVariant, size: 22),

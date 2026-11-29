@@ -1,7 +1,6 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'text_field_model.dart';
 export 'text_field_model.dart';
 
@@ -113,7 +112,6 @@ class _TextFieldWidgetState extends State<TextFieldWidget> {
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
     final isError = widget.error;
-    final isDark = theme.brightness == Brightness.dark;
 
     // Resolve colors
     Color fillColor;
