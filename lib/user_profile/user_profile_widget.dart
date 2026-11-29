@@ -145,6 +145,60 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
                               color: theme.secondaryText,
                             ),
                           ),
+                          if (isUserLoggedIn) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (role == 'admin' || role == 'superAdmin'
+                                        ? theme.gold
+                                        : currentUserIsBusinessOwner
+                                            ? theme.primary
+                                            : theme.secondaryText)
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    role == 'admin' || role == 'superAdmin'
+                                        ? Icons.admin_panel_settings_rounded
+                                        : currentUserIsBusinessOwner
+                                            ? Icons.storefront_rounded
+                                            : Icons.person_outline_rounded,
+                                    size: 16,
+                                    color:
+                                        role == 'admin' || role == 'superAdmin'
+                                            ? theme.gold
+                                            : currentUserIsBusinessOwner
+                                                ? theme.primary
+                                                : theme.primaryText,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    role == 'admin' || role == 'superAdmin'
+                                        ? 'صلاحية الحساب: مدير النظام'
+                                        : currentUserIsBusinessOwner
+                                            ? 'صلاحية الحساب: صاحب مكان'
+                                            : 'صلاحية الحساب: مستخدم',
+                                    style: theme.labelMedium.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: role == 'admin' ||
+                                              role == 'superAdmin'
+                                          ? theme.primaryText
+                                          : currentUserIsBusinessOwner
+                                              ? theme.primary
+                                              : theme.primaryText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 24),
                           if (!isUserLoggedIn)
                             ButtonWidget(
@@ -350,22 +404,21 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
                         theme: theme,
                       ),
                     ],
-                    if (role == 'businessOwner' ||
-                        ((data['business_application_id'] as String?) ?? '')
-                            .trim()
-                            .isNotEmpty) ...[
+                    if (currentUserIsBusinessOwner) ...[
                       const SizedBox(height: 12),
                       _ProfileActionButton(
-                        label: 'لوحة صاحب المكان (عرض وتعديل مكاني)',
+                        label: 'لوحة صاحب المكان (إدارة وتعديل مكاني)',
                         icon: Icons.storefront_rounded,
                         onPressed: () => context.pushNamed(
                             BusinessAdminDashboardWidget.routeName),
                         theme: theme,
                       ),
-                    ] else if (isUserLoggedIn && role == 'user') ...[
+                    ] else if (isUserLoggedIn &&
+                        role != 'admin' &&
+                        role != 'superAdmin') ...[
                       const SizedBox(height: 12),
                       _ProfileActionButton(
-                        label: 'هل لديك مكان؟ سجّل مكانك على ONEWAY',
+                        label: 'لو أنت صاحب مكان — ارفع مكانك على ONEWAY',
                         icon: Icons.add_business_outlined,
                         onPressed: () => context
                             .pushNamed(BusinessRegistrationWidget.routeName),

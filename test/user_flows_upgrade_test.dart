@@ -1,3 +1,5 @@
+// ignore_for_file: subtype_of_sealed_class
+
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:one_way_egypt/auth/firebase_auth/auth_util.dart'
+    show isPlaceOwnerRecord;
+import 'package:one_way_egypt/backend/schema/users_record.dart';
 import 'package:one_way_egypt/core/constants/profile_options.dart';
 import 'package:one_way_egypt/core/theme/oneway_theme.dart';
 import 'package:one_way_egypt/flutter_flow/flutter_flow_theme.dart';
@@ -12,6 +17,16 @@ import 'package:one_way_egypt/flutter_flow/nav/nav.dart';
 import 'package:one_way_egypt/pages/authentication/authentication_widget.dart';
 import 'package:one_way_egypt/pages/business_registration/business_registration_widget.dart';
 import 'package:one_way_egypt/widgets/main_photo_picker_card.dart';
+
+class _FakeUserDocRef implements DocumentReference<Map<String, dynamic>> {
+  _FakeUserDocRef(this.id);
+  @override
+  final String id;
+  @override
+  String get path => 'users/$id';
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 // Minimal valid 1x1 PNG for Image.memory tests.
 final _samplePngBytes = base64Decode(
@@ -121,7 +136,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap "سجّل مكانك الآن" on Login screen while NOT logged in
+      // Tap "سجّل مكانك الآن" on "لو أنت صاحب مكان — ارفع مكانك" card while NOT logged in
+      expect(find.text('لو أنت صاحب مكان — ارفع مكانك'), findsOneWidget);
       final registerVenueBtn = find.text('سجّل مكانك الآن');
       await tester.ensureVisible(registerVenueBtn);
       await tester.pumpAndSettle();
@@ -194,6 +210,31 @@ void main() {
 
       await tester.tap(find.text('حذف'));
       expect(removed, isTrue);
+    });
+
+    test('isPlaceOwnerRecord grants Place Owner permissions across role, has_uploaded_place, and business_application_id', () {
+      final regularUser = UsersRecord.getDocumentFromData(
+        {'role': 'user'},
+        _FakeUserDocRef('u1'),
+      );
+      final roleOwner = UsersRecord.getDocumentFromData(
+        {'role': 'businessOwner'},
+        _FakeUserDocRef('u2'),
+      );
+      final uploadedFlagOwner = UsersRecord.getDocumentFromData(
+        {'role': 'user', 'has_uploaded_place': true},
+        _FakeUserDocRef('u3'),
+      );
+      final linkedAppOwner = UsersRecord.getDocumentFromData(
+        {'role': 'user', 'business_application_id': 'biz_999'},
+        _FakeUserDocRef('u4'),
+      );
+
+      expect(isPlaceOwnerRecord(null), isFalse);
+      expect(isPlaceOwnerRecord(regularUser), isFalse);
+      expect(isPlaceOwnerRecord(roleOwner), isTrue);
+      expect(isPlaceOwnerRecord(uploadedFlagOwner), isTrue);
+      expect(isPlaceOwnerRecord(linkedAppOwner), isTrue);
     });
   });
 }

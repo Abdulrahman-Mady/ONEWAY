@@ -80,10 +80,7 @@ class AuthRouter {
     }
 
     final role = user?.role ?? _authService.currentUserRole;
-    final hasUploadedPlace =
-        ((user?.snapshotData['business_application_id'] as String?) ?? '')
-            .trim()
-            .isNotEmpty;
+    var hasUploadedPlace = isPlaceOwnerRecord(user);
 
     // 1. Admin role (canonical 'admin' + legacy 'superAdmin' root compatibility)
     if (role == 'admin' || role == 'superAdmin') {
@@ -106,8 +103,31 @@ class AuthRouter {
       );
     }
 
-    // 3. Place Owner role ('businessOwner' or any owner who uploaded a place)
-    // Routes to Place Owner Dashboard (/business-admin) after email confirmation.
+    // 3. Place Owner role ('businessOwner' or any owner who uploaded a place via
+    // Google or normal email account). Also self-heals if businesses/{id} exists
+    // for this ownerId even when users/{uid} had not synced business_application_id.
+    BusinessesRecord? existingBusiness;
+    if (!hasUploadedPlace && role != 'businessOwner' && !isOffline) {
+      try {
+        existingBusiness = await _businessService.getCurrentUserBusiness();
+        if (existingBusiness != null) {
+          hasUploadedPlace = true;
+          final uid = _authService.currentUserUid;
+          if (uid.isNotEmpty) {
+            try {
+              final userRef = UsersRecord.collection.doc(uid);
+              await userRef.update({
+                'business_application_id': existingBusiness.reference.id,
+                'has_uploaded_place': true,
+                'updated_time': FieldValue.serverTimestamp(),
+              });
+              currentUserDocument = await UsersRecord.getDocumentOnce(userRef);
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    }
+
     if (role == 'businessOwner' || hasUploadedPlace) {
       if (isOffline) {
         return AuthRoute(
@@ -115,7 +135,8 @@ class AuthRouter {
           reason: 'Place owner dashboard (offline cache)',
         );
       }
-      final business = await _businessService.getCurrentUserBusiness();
+      final business =
+          existingBusiness ?? await _businessService.getCurrentUserBusiness();
       if (business == null && !hasUploadedPlace) {
         return AuthRoute(
           route: '/business-registration',

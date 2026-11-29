@@ -784,6 +784,35 @@ class _SettingsPageWidgetState extends State<SettingsPageWidget> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                if (currentUserIsBusinessOwner) ...[
+                  _SettingsButton(
+                    label: S.t(
+                      context,
+                      'لوحة صاحب المكان (إدارة وتعديل مكاني)',
+                      'Place Owner Portal',
+                    ),
+                    icon: Icons.storefront_rounded,
+                    variant: 'secondary',
+                    onPressed: () => context
+                        .pushNamed(BusinessAdminDashboardWidget.routeName),
+                    theme: theme,
+                  ),
+                  const SizedBox(height: 12),
+                ] else if (isRegisteredUser && !currentUserIsAdmin) ...[
+                  _SettingsButton(
+                    label: S.t(
+                      context,
+                      'لو أنت صاحب مكان — ارفع مكانك',
+                      'Place Owner? Upload Your Venue',
+                    ),
+                    icon: Icons.add_business_rounded,
+                    variant: 'outline',
+                    onPressed: () =>
+                        context.pushNamed(BusinessRegistrationWidget.routeName),
+                    theme: theme,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _SettingsButton(
                   label: S.t(context, 'الملف الشخصي ونوع الحساب',
                       'Profile & Account'),

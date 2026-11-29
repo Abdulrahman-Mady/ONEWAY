@@ -163,10 +163,20 @@ class _B2bVerificationDashboardViewState
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: S.t(context, 'رجوع للرئيسية', 'Back to Home'),
+          TextButton.icon(
             onPressed: widget.onClose,
-            icon: const Icon(Icons.close_rounded),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            icon: const Icon(Icons.home_rounded, size: 19),
+            label: Text(
+              S.t(context, 'الرئيسية', 'Home'),
+              style: theme.labelMedium.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
         bottom: TabBar(

@@ -137,10 +137,36 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
       _ownerNameController.text = AuthService.instance.currentUserDisplayName;
       _ownerEmailController.text = AuthService.instance.currentUserEmail;
       _ownerPhoneController.text = AuthService.instance.currentPhoneNumber;
+      _hydrateSignedInOwnerProfile();
     }
 
     AnalyticsService.instance.logBusinessRegistrationStarted();
     _animationController.forward();
+  }
+
+  Future<void> _hydrateSignedInOwnerProfile() async {
+    try {
+      final uid = currentUserUid;
+      if (uid.isEmpty) return;
+      final doc = currentUserDocument ??
+          await UsersRecord.getDocumentOnce(UsersRecord.collection.doc(uid));
+      currentUserDocument = doc;
+      if (!mounted) return;
+      safeSetState(() {
+        if (_ownerNameController.text.trim().isEmpty &&
+            doc.displayName.trim().isNotEmpty) {
+          _ownerNameController.text = doc.displayName.trim();
+        }
+        if (_ownerEmailController.text.trim().isEmpty &&
+            doc.email.trim().isNotEmpty) {
+          _ownerEmailController.text = doc.email.trim();
+        }
+        if (_ownerPhoneController.text.trim().isEmpty &&
+            doc.phoneNumber.trim().isNotEmpty) {
+          _ownerPhoneController.text = doc.phoneNumber.trim();
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -233,6 +259,25 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
 
         final uid = currentUserUid;
         if (uid.isNotEmpty) {
+          try {
+            currentUserDocument = await UsersRecord.getDocumentOnce(
+              UsersRecord.collection.doc(uid),
+            );
+          } catch (_) {}
+          if (mounted) {
+            safeSetState(() {
+              if (_ownerNameController.text.trim().isEmpty) {
+                _ownerNameController.text =
+                    AuthService.instance.currentUserDisplayName;
+              }
+              if (_ownerPhoneController.text.trim().isEmpty) {
+                final savedPhone = AuthService.instance.currentPhoneNumber;
+                _ownerPhoneController.text = savedPhone.trim().isNotEmpty
+                    ? savedPhone.trim()
+                    : _phoneController.text.trim();
+              }
+            });
+          }
           final normalizedOwnerPhone =
               _ownerPhoneController.text.trim().isNotEmpty
                   ? ProfileOptions.normalizeEgyptianPhone(
@@ -408,6 +453,11 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
       final fbUser = FirebaseAuth.instance.currentUser;
       if (fbUser != null) {
         await maybeCreateUser(fbUser);
+        try {
+          currentUserDocument = await UsersRecord.getDocumentOnce(
+            UsersRecord.collection.doc(fbUser.uid),
+          );
+        } catch (_) {}
       }
       if (!mounted) return;
 
@@ -416,9 +466,11 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
           _ownerNameController.text = AuthService.instance.currentUserDisplayName;
         }
         _ownerEmailController.text = AuthService.instance.currentUserEmail;
-        if (_ownerPhoneController.text.trim().isEmpty &&
-            AuthService.instance.currentPhoneNumber.isNotEmpty) {
-          _ownerPhoneController.text = AuthService.instance.currentPhoneNumber;
+        if (_ownerPhoneController.text.trim().isEmpty) {
+          final savedPhone = AuthService.instance.currentPhoneNumber;
+          _ownerPhoneController.text = savedPhone.trim().isNotEmpty
+              ? savedPhone.trim()
+              : _phoneController.text.trim();
         }
       });
 
@@ -582,12 +634,18 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
 
       final normalizedBizPhone =
           ProfileOptions.normalizeEgyptianPhone(_phoneController.text);
-      final normalizedOwnerPhone = _ownerPhoneController.text.trim().isNotEmpty
-          ? ProfileOptions.normalizeEgyptianPhone(_ownerPhoneController.text)
-          : AuthService.instance.currentPhoneNumber;
-      final resolvedOwnerName = _ownerNameController.text.trim().isNotEmpty
+      final rawCandidateOwnerPhone = _ownerPhoneController.text.trim().isNotEmpty
+          ? _ownerPhoneController.text.trim()
+          : AuthService.instance.currentPhoneNumber.trim();
+      final normalizedOwnerPhone =
+          ProfileOptions.isValidEgyptianPhone(rawCandidateOwnerPhone)
+              ? ProfileOptions.normalizeEgyptianPhone(rawCandidateOwnerPhone)
+              : normalizedBizPhone;
+      final resolvedOwnerName = _ownerNameController.text.trim().length >= 2
           ? _ownerNameController.text.trim()
-          : AuthService.instance.currentUserDisplayName;
+          : (AuthService.instance.currentUserDisplayName.trim().length >= 2
+              ? AuthService.instance.currentUserDisplayName.trim()
+              : 'صاحب ${_businessNameController.text.trim()}');
       final resolvedOwnerEmail = _ownerEmailController.text.trim().isNotEmpty
           ? _ownerEmailController.text.trim()
           : AuthService.instance.currentUserEmail;
@@ -1361,49 +1419,51 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
 
           const SizedBox(height: 20),
 
-          if (!needsAccount || !_useExistingOwnerAccount) ...[
-            TextFormField(
-              controller: _ownerNameController,
-              textInputAction: TextInputAction.next,
-              style: theme.bodyLarge
-                  .copyWith(fontSize: 16, color: theme.primaryText),
-              decoration: InputDecoration(
-                labelText: 'اسم المالك *',
-                hintText: 'أحمد محمد علي',
-                prefixIcon: Icon(Icons.person_outlined,
-                    color: theme.primary, size: 22),
-                filled: true,
-                fillColor: theme.surface,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                border: _inputBorder(theme),
-                enabledBorder: _inputBorder(theme),
-                focusedBorder: _focusedInputBorder(theme),
-              ),
+          TextFormField(
+            controller: _ownerNameController,
+            textInputAction: TextInputAction.next,
+            style:
+                theme.bodyLarge.copyWith(fontSize: 16, color: theme.primaryText),
+            decoration: InputDecoration(
+              labelText: _useExistingOwnerAccount && needsAccount
+                  ? 'اسم المالك (اختياري عند الدخول بحساب حالي)'
+                  : 'اسم المالك *',
+              hintText: 'أحمد محمد علي',
+              prefixIcon:
+                  Icon(Icons.person_outlined, color: theme.primary, size: 22),
+              filled: true,
+              fillColor: theme.surface,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              border: _inputBorder(theme),
+              enabledBorder: _inputBorder(theme),
+              focusedBorder: _focusedInputBorder(theme),
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _ownerPhoneController,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              style: theme.bodyLarge
-                  .copyWith(fontSize: 16, color: theme.primaryText),
-              decoration: InputDecoration(
-                labelText: 'رقم هاتف المالك *',
-                hintText: '010xxxxxxxx',
-                prefixIcon:
-                    Icon(Icons.phone_outlined, color: theme.primary, size: 22),
-                filled: true,
-                fillColor: theme.surface,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                border: _inputBorder(theme),
-                enabledBorder: _inputBorder(theme),
-                focusedBorder: _focusedInputBorder(theme),
-              ),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _ownerPhoneController,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            style:
+                theme.bodyLarge.copyWith(fontSize: 16, color: theme.primaryText),
+            decoration: InputDecoration(
+              labelText: _useExistingOwnerAccount && needsAccount
+                  ? 'رقم هاتف المالك (اختياري — يُؤخذ من حسابك أو المكان)'
+                  : 'رقم هاتف المالك *',
+              hintText: '010xxxxxxxx',
+              prefixIcon:
+                  Icon(Icons.phone_outlined, color: theme.primary, size: 22),
+              filled: true,
+              fillColor: theme.surface,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              border: _inputBorder(theme),
+              enabledBorder: _inputBorder(theme),
+              focusedBorder: _focusedInputBorder(theme),
             ),
-            const SizedBox(height: 16),
-          ],
+          ),
+          const SizedBox(height: 16),
 
           TextFormField(
             controller: _ownerEmailController,

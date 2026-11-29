@@ -121,13 +121,15 @@ bool get currentUserIsAdmin =>
 /// permissions map strictly to admin.
 bool get currentUserIsModerator => currentUserIsAdmin;
 
-bool get currentUserIsBusinessOwner =>
-    currentUserDocument?.role == 'businessOwner' ||
-    (((currentUserDocument?.snapshotData['business_application_id']
-                as String?) ??
-            '')
-        .trim()
-        .isNotEmpty);
+bool isPlaceOwnerRecord(UsersRecord? doc) {
+  if (doc == null) return false;
+  if (doc.role == 'businessOwner') return true;
+  if (doc.snapshotData['has_uploaded_place'] == true) return true;
+  final appId = (doc.snapshotData['business_application_id'] as String?) ?? '';
+  return appId.trim().isNotEmpty;
+}
+
+bool get currentUserIsBusinessOwner => isPlaceOwnerRecord(currentUserDocument);
 
 bool get currentUserIsAnonymous {
   try {
@@ -139,7 +141,9 @@ bool get currentUserIsAnonymous {
 
 String get currentUserRole {
   final raw = currentUserDocument?.role ?? 'user';
-  if (raw == 'superAdmin' || raw == 'moderator') return 'admin';
-  if (raw == 'businessOwner') return 'businessOwner';
+  if (raw == 'superAdmin' || raw == 'moderator' || raw == 'admin') {
+    return 'admin';
+  }
+  if (isPlaceOwnerRecord(currentUserDocument)) return 'businessOwner';
   return 'user';
 }

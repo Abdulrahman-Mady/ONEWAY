@@ -203,6 +203,14 @@ class BusinessRegistrationService {
           'business_application_id': docRef.id,
           'business_application_status': 'pending',
           'has_uploaded_place': true,
+          if (data.ownerName != null &&
+              data.ownerName!.trim().isNotEmpty &&
+              currentUserDisplayName.trim().isEmpty)
+            'display_name': data.ownerName!.trim(),
+          if (data.ownerPhone != null &&
+              data.ownerPhone!.trim().isNotEmpty &&
+              currentPhoneNumber.trim().isEmpty)
+            'phone_number': data.ownerPhone!.trim(),
           'updated_time': FieldValue.serverTimestamp(),
         };
         try {
@@ -213,6 +221,8 @@ class BusinessRegistrationService {
               'uid': uid,
               'email': data.ownerEmail ?? currentUserEmail,
               'display_name': data.ownerName ?? currentUserDisplayName,
+              if (data.ownerPhone != null && data.ownerPhone!.trim().isNotEmpty)
+                'phone_number': data.ownerPhone!.trim(),
               'role': 'user',
               'created_time': FieldValue.serverTimestamp(),
               ...userPayload,
@@ -226,6 +236,9 @@ class BusinessRegistrationService {
             });
           }
         }
+        // Immediately refresh cached user profile so Place Owner permissions
+        // take effect across the entire app without requiring re-login!
+        currentUserDocument = await UsersRecord.getDocumentOnce(userRef);
       } catch (e) {
         debugPrint('Users business_application_id sync warning: $e');
       }

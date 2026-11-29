@@ -862,7 +862,44 @@ exports.onReviewWritten = functions.firestore
     return null;
   });
 
-// Trigger: When business status changes to active, update user role
+// Trigger: Grant Place Owner role & link business_application_id immediately when a venue is uploaded
+exports.onBusinessCreated = functions.firestore
+  .document("businesses/{businessId}")
+  .onCreate(async (snap, context) => {
+    const data = snap.data() || {};
+    const ownerUid = typeof data.ownerId === "string" ? data.ownerId.trim() : "";
+    if (!ownerUid) return null;
+
+    const userRef = db.collection("users").doc(ownerUid);
+    const userSnap = await userRef.get();
+    const existingRole = userSnap.exists ? userSnap.data()?.role : "user";
+    const isAdminAccount =
+      existingRole === "admin" || existingRole === "superAdmin";
+
+    if (!isAdminAccount) {
+      const target = await admin.auth().getUser(ownerUid).catch(() => null);
+      if (target) {
+        await admin.auth().setCustomUserClaims(ownerUid, {
+          ...(target.customClaims || {}),
+          role: "businessOwner",
+        });
+      }
+    }
+
+    await userRef.set(
+      {
+        ...(isAdminAccount ? {} : { role: "businessOwner" }),
+        business_application_id: context.params.businessId,
+        business_application_status: data.status === "active" ? "approved" : "pending",
+        has_uploaded_place: true,
+        updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return null;
+  });
+
+// Trigger: When business status changes to active, update user role & status
 exports.onBusinessStatusChange = functions.firestore
   .document("businesses/{businessId}")
   .onUpdate(async (change, context) => {
@@ -872,14 +909,25 @@ exports.onBusinessStatusChange = functions.firestore
     if (before.status !== after.status && after.status === "active") {
       const ownerUid = after.ownerId;
       if (ownerUid) {
-        // Update user role to businessOwner
-        await admin.auth().setCustomUserClaims(ownerUid, {
-          role: "businessOwner",
-        });
-        await db.collection("users").doc(ownerUid).set(
-          {
+        const userRef = db.collection("users").doc(ownerUid);
+        const userSnap = await userRef.get();
+        const existingRole = userSnap.exists ? userSnap.data()?.role : "user";
+        const isAdminAccount =
+          existingRole === "admin" || existingRole === "superAdmin";
+
+        if (!isAdminAccount) {
+          const target = await admin.auth().getUser(ownerUid).catch(() => null);
+          await admin.auth().setCustomUserClaims(ownerUid, {
+            ...(target?.customClaims || {}),
             role: "businessOwner",
+          });
+        }
+        await userRef.set(
+          {
+            ...(isAdminAccount ? {} : { role: "businessOwner" }),
+            business_application_id: context.params.businessId,
             business_application_status: "approved",
+            has_uploaded_place: true,
             updated_time: admin.firestore.FieldValue.serverTimestamp(),
           },
           { merge: true },

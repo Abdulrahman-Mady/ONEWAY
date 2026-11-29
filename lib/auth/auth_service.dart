@@ -44,14 +44,26 @@ class AuthService {
       _firebaseAuth.currentUser?.phoneNumber ??
       '';
 
-  /// Current user role
-  String get currentUserRole => currentUserDocument?.role ?? 'user';
+  /// Current user role (resolves admin, businessOwner / place owner, or user)
+  String get currentUserRole {
+    final raw = currentUserDocument?.role ?? 'user';
+    if (raw == 'admin' || raw == 'superAdmin' || raw == 'moderator') {
+      return raw == 'moderator' ? 'admin' : raw;
+    }
+    if (isPlaceOwnerRecord(currentUserDocument)) {
+      return 'businessOwner';
+    }
+    return raw;
+  }
 
   /// Whether user is admin
   bool get isAdmin => currentUserIsAdmin;
 
-  /// Whether user is business owner
-  bool get isBusinessOwner => currentUserRole == 'businessOwner';
+  /// Whether user has Place Owner permissions (via role or uploaded place)
+  bool get isBusinessOwner => currentUserIsBusinessOwner;
+
+  /// Explicit alias for Place Owner permissions check across UI surfaces
+  bool get hasPlaceOwnerAccess => currentUserIsBusinessOwner;
 
   /// Whether user is logged in
   bool get isLoggedIn => loggedIn;

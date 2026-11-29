@@ -259,6 +259,8 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
                               _buildEgyptGuideCard(theme),
                               const SizedBox(height: 20),
                               _buildCommunityCTA(theme),
+                              const SizedBox(height: 20),
+                              _buildPlaceOwnerCTA(theme),
                             ]),
                           ),
                         ),
@@ -1012,6 +1014,150 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPlaceOwnerCTA(FlutterFlowTheme theme) {
+    return AuthUserStreamWidget(
+      builder: (context) {
+        final isOwner = currentUserIsBusinessOwner;
+        return Container(
+          key: const Key('home_place_owner_cta_card'),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: theme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: theme.primary.withValues(alpha: 0.35),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: theme.navy.withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      isOwner
+                          ? Icons.storefront_rounded
+                          : Icons.add_business_rounded,
+                      color: theme.primary,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isOwner
+                              ? S.t(
+                                  context,
+                                  'لوحة صاحب المكان — إدارة مكانك',
+                                  'Place Owner Portal — Manage Venue',
+                                )
+                              : S.t(
+                                  context,
+                                  'لو أنت صاحب مكان — ارفع مكانك',
+                                  'Place Owner? Upload Your Venue',
+                                ),
+                          style: theme.titleMedium.copyWith(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            color: theme.primaryText,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isOwner
+                              ? S.t(
+                                  context,
+                                  'صلاحيات صاحب المكان مفعّلة لحسابك — يمكنك متابعة حالة الاعتماد وتحديث بيانات وصور مكانك في أي وقت.',
+                                  'Your Place Owner permissions are active — view approval status and edit your venue details anytime.',
+                                )
+                              : S.t(
+                                  context,
+                                  'ارفع بيانات وصور مكانك بحسابك الحالي واحصل فوراً على صلاحيات صاحب مكان لإدارته وتوثيقه على ONEWAY.',
+                                  'Upload your venue details and photos with your account to get full Place Owner management access.',
+                                ),
+                          style: theme.bodySmall.copyWith(
+                            fontSize: 13.5,
+                            color: theme.secondaryText,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: 48,
+                ),
+                child: FilledButton.icon(
+                  onPressed: () => context.pushNamed(
+                    isOwner
+                        ? BusinessAdminDashboardWidget.routeName
+                        : BusinessRegistrationWidget.routeName,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: Icon(
+                    isOwner
+                        ? Icons.dashboard_customize_rounded
+                        : Icons.upload_rounded,
+                    size: 20,
+                  ),
+                  label: Text(
+                    isOwner
+                        ? S.t(
+                            context,
+                            'فتح لوحة صاحب المكان',
+                            'Open Place Owner Portal',
+                          )
+                        : S.t(
+                            context,
+                            'ارفع مكانك الآن',
+                            'Upload Your Place Now',
+                          ),
+                    style: theme.titleSmall.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

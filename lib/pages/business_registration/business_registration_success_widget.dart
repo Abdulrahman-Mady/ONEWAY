@@ -1,9 +1,7 @@
+import 'dart:async';
+
 import '/components/button/button_widget.dart';
-import '/flutter_flow/flutter_flow_theme.dart'
-    show FlutterFlowTheme;
-import '/flutter_flow/flutter_flow_util.dart'
-    show
-        FlutterFlowTheme;
+import '/flutter_flow/flutter_flow_theme.dart' show FlutterFlowTheme;
 import '/index.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -16,15 +14,18 @@ class BusinessRegistrationSuccessWidget extends StatefulWidget {
   static String routePath = '/business/register/success';
 
   @override
-  State<BusinessRegistrationSuccessWidget> createState() => _BusinessRegistrationSuccessWidgetState();
+  State<BusinessRegistrationSuccessWidget> createState() =>
+      _BusinessRegistrationSuccessWidgetState();
 }
 
-class _BusinessRegistrationSuccessWidgetState extends State<BusinessRegistrationSuccessWidget>
+class _BusinessRegistrationSuccessWidgetState
+    extends State<BusinessRegistrationSuccessWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
+  Timer? _autoRedirectTimer;
 
   String _businessId = '';
   String _businessName = '';
@@ -75,16 +76,17 @@ class _BusinessRegistrationSuccessWidgetState extends State<BusinessRegistration
 
     _animationController.forward();
 
-    // Auto-navigate after delay
-    Future.delayed(const Duration(seconds: 5), () {
+    // Auto-navigate to the Place Owner Dashboard after 5 seconds unless user already navigated
+    _autoRedirectTimer = Timer(const Duration(seconds: 5), () {
       if (mounted) {
-        context.pushNamed(BusinessApplicationStatusWidget.routeName);
+        context.goNamed(BusinessAdminDashboardWidget.routeName);
       }
     });
   }
 
   @override
   void dispose() {
+    _autoRedirectTimer?.cancel();
     _animationController.dispose();
     super.dispose();
   }
@@ -252,21 +254,28 @@ class _BusinessRegistrationSuccessWidgetState extends State<BusinessRegistration
                   child: Column(
                     children: [
                       ButtonWidget(
-                        content: 'متابعة حالة الطلب',
+                        content: 'فتح لوحة صاحب المكان (إدارة مكاني)',
                         variant: 'primary',
                         size: 'large',
                         fullWidth: true,
-                        iconEnd: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 24),
+                        iconEnd: const Icon(Icons.storefront_rounded,
+                            color: Colors.white, size: 22),
                         iconEndPresent: true,
-                        onPressed: () => context.pushNamed(BusinessApplicationStatusWidget.routeName),
+                        onPressed: () {
+                          _autoRedirectTimer?.cancel();
+                          context.goNamed(BusinessAdminDashboardWidget.routeName);
+                        },
                       ).animate().fadeIn(duration: 500.ms, delay: 800.ms).slideY(begin: 0.2),
                       const SizedBox(height: 12),
                       ButtonWidget(
-                        content: 'العودة للرئيسية',
+                        content: 'تصفح التطبيق (الرئيسية)',
                         variant: 'outline',
                         size: 'medium',
                         fullWidth: true,
-                        onPressed: () => context.goNamed(HomeDashboardWidget.routeName),
+                        onPressed: () {
+                          _autoRedirectTimer?.cancel();
+                          context.goNamed(HomeDashboardWidget.routeName);
+                        },
                       ).animate().fadeIn(duration: 500.ms, delay: 900.ms).slideY(begin: 0.2),
                     ],
                   ).animate().fadeIn(duration: 500.ms, delay: 700.ms).slideY(begin: 0.2),
@@ -277,7 +286,8 @@ class _BusinessRegistrationSuccessWidgetState extends State<BusinessRegistration
               FadeTransition(
                 opacity: _fadeAnimation,
                 child: Text(
-                  'سيتم تحويلك تلقائياً إلى حالة الطلب...',
+                  'تم منح حسابك صلاحيات صاحب مكان — جاري نقلك إلى لوحة إدارة مكانك...',
+                  textAlign: TextAlign.center,
                   style: theme.labelSmall.copyWith(
                     fontSize: 12,
                     color: theme.tertiaryText,

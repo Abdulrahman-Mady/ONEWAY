@@ -964,7 +964,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'هل أنت صاحب عمل؟',
+                      'لو أنت صاحب مكان — ارفع مكانك',
                       style: theme.titleMedium.copyWith(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -973,7 +973,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'سجّل مكانك على OneWay وابدأ في استقبال العملاء من ذوي الإعاقة وأسرهم.',
+                      'سجّل مكانك بحساب Google أو حسابك العادي واحصل فوراً على صلاحيات صاحب مكان لإدارة وتحديث بيانات مكانك.',
                       style: theme.bodySmall.copyWith(
                         fontSize: 13,
                         color: theme.secondaryText,

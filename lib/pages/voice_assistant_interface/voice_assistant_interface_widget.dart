@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '/core/analytics/analytics_service.dart';
@@ -77,6 +79,14 @@ class _VoiceAssistantInterfaceWidgetState
   Timer? _speechEndTimer;
   bool _queryDispatchedForListen = false;
   Future<void>? _ttsInitFuture;
+  int _speechRequestEpoch = 0;
+  DateTime? _lastTtsStoppedAt;
+  DateTime? _listenStartedAt;
+  bool _startingListen = false;
+  bool _retriedCurrentListen = false;
+  String? _resolvedArabicSttLocale;
+  String? _resolvedEnglishSttLocale;
+  bool? _lastConfiguredTtsEnglish;
 
   @override
   void initState() {
@@ -191,13 +201,99 @@ class _VoiceAssistantInterfaceWidgetState
     });
   }
 
+  Future<void> _resolveInstalledSttLocales() async {
+    try {
+      final locales = await _speech.locales();
+      String? bestArabic;
+      int bestArabicScore = -1;
+      String? bestEnglish;
+      int bestEnglishScore = -1;
+
+      for (final loc in locales) {
+        final rawId = loc.localeId.trim();
+        if (rawId.isEmpty) continue;
+        final norm = rawId.toLowerCase().replaceAll('_', '-');
+
+        if (norm.startsWith('ar')) {
+          var score = 50;
+          if (norm == 'ar-eg') {
+            score = 100;
+          } else if (norm == 'ar-sa') {
+            score = 92;
+          } else if (norm == 'ar-ae' ||
+              norm == 'ar-jo' ||
+              norm == 'ar-kw' ||
+              norm == 'ar-qa') {
+            score = 84;
+          } else if (norm == 'ar' || norm == 'ar-001') {
+            score = 78;
+          }
+          if (score > bestArabicScore) {
+            bestArabicScore = score;
+            bestArabic = rawId;
+          }
+        } else if (norm.startsWith('en')) {
+          var score = 50;
+          if (norm == 'en-us') {
+            score = 100;
+          } else if (norm == 'en-gb') {
+            score = 90;
+          }
+          if (score > bestEnglishScore) {
+            bestEnglishScore = score;
+            bestEnglish = rawId;
+          }
+        }
+      }
+
+      if (bestArabic == null) {
+        final sys = await _speech.systemLocale();
+        final sysId = sys?.localeId.trim() ?? '';
+        if (sysId.toLowerCase().startsWith('ar')) {
+          bestArabic = sysId;
+        }
+      }
+
+      _resolvedArabicSttLocale = bestArabic;
+      _resolvedEnglishSttLocale = bestEnglish ?? 'en_US';
+    } catch (e) {
+      debugPrint('STT locale resolution warning: $e');
+    }
+  }
+
   Future<void> _initSpeech() async {
     try {
       _speechAvailable = await _speech.initialize(
         onError: (val) {
-          debugPrint('Speech error: $val');
-          // Never auto-restart on timeout/no-match — wait calmly for user tap.
+          debugPrint('Speech error: ${val.errorMsg} (permanent=${val.permanent})');
           _cancelPendingResume();
+          final captured = _liveTranscript.trim();
+          if (captured.isNotEmpty) {
+            _finalizeSpeechAndExecute(captured);
+            return;
+          }
+          final elapsedMs = _listenStartedAt == null
+              ? 99999
+              : DateTime.now().difference(_listenStartedAt!).inMilliseconds;
+          final errLower = val.errorMsg.toLowerCase();
+          final isTransientAudioRace = errLower.contains('busy') ||
+              errLower.contains('client') ||
+              errLower.contains('audio') ||
+              errLower.contains('timeout') ||
+              errLower.contains('no_match');
+          if (!_retriedCurrentListen &&
+              !_micManuallyDisabled &&
+              !_isProcessing &&
+              elapsedMs < 1400 &&
+              isTransientAudioRace) {
+            _retriedCurrentListen = true;
+            Future<void>.delayed(const Duration(milliseconds: 300), () {
+              if (mounted && !_micManuallyDisabled && !_isProcessing) {
+                _startListening(userInitiated: false, isAutoRetry: true);
+              }
+            });
+            return;
+          }
           if (mounted) {
             setState(() {
               _isListening = false;
@@ -207,12 +303,41 @@ class _VoiceAssistantInterfaceWidgetState
         },
         onStatus: (val) {
           if (val == 'done' || val == 'notListening') {
+            if (_startingListen) return;
             if (mounted && _isListening) {
-              _finalizeSpeechAndExecute(_liveTranscript);
+              final captured = _liveTranscript.trim();
+              if (captured.isNotEmpty) {
+                _finalizeSpeechAndExecute(captured);
+                return;
+              }
+              final elapsedMs = _listenStartedAt == null
+                  ? 99999
+                  : DateTime.now().difference(_listenStartedAt!).inMilliseconds;
+              // Guard against Android OEM recognizer closing immediately (< 950ms)
+              // right after TTS stops or cold-starting AudioFocus.
+              if (!_retriedCurrentListen &&
+                  !_micManuallyDisabled &&
+                  !_isProcessing &&
+                  elapsedMs < 950) {
+                _retriedCurrentListen = true;
+                Future<void>.delayed(const Duration(milliseconds: 280), () {
+                  if (mounted && !_micManuallyDisabled && !_isProcessing) {
+                    _startListening(userInitiated: false, isAutoRetry: true);
+                  }
+                });
+                return;
+              }
+              setState(() {
+                _isListening = false;
+                _soundLevel = 0.0;
+              });
             }
           }
         },
       );
+      if (_speechAvailable) {
+        await _resolveInstalledSttLocales();
+      }
       if (mounted) setState(() {});
     } catch (e) {
       debugPrint('Speech init exception: $e');
@@ -220,8 +345,12 @@ class _VoiceAssistantInterfaceWidgetState
   }
 
   Future<void> _configureTtsLocale({required bool useEnglish}) async {
+    if (_lastConfiguredTtsEnglish == useEnglish) {
+      return;
+    }
     if (useEnglish) {
       await _flutterTts.setLanguage('en-US');
+      _lastConfiguredTtsEnglish = true;
       return;
     }
     // Use clear Modern Standard Arabic (ar / ar-XA / ar-SA) instead of ar-EG,
@@ -261,6 +390,7 @@ class _VoiceAssistantInterfaceWidgetState
         }
         if (bestStandardVoice != null) {
           await _flutterTts.setVoice(bestStandardVoice);
+          _lastConfiguredTtsEnglish = false;
           return;
         }
       }
@@ -271,12 +401,14 @@ class _VoiceAssistantInterfaceWidgetState
         final available = await _flutterTts.isLanguageAvailable(lang);
         if (available == true) {
           await _flutterTts.setLanguage(lang);
+          _lastConfiguredTtsEnglish = false;
           return;
         }
       } catch (_) {}
     }
 
     await _flutterTts.setLanguage('ar');
+    _lastConfiguredTtsEnglish = false;
   }
 
   String _prepareSpokenText(String text, {required bool useEnglish}) {
@@ -334,16 +466,40 @@ class _VoiceAssistantInterfaceWidgetState
   }
 
   Future<void> _speak(String text, {bool? isEnglish}) async {
-    if (_voiceMuted || text.trim().isEmpty) return;
+    if (_voiceMuted || text.trim().isEmpty || _isListening || _startingListen) {
+      return;
+    }
     final useEn = isEnglish ?? _isEn;
     final clean = _prepareSpokenText(text, useEnglish: useEn);
     if (clean.isEmpty) return;
 
+    final epochAtStart = _speechRequestEpoch;
     try {
       await _configureTtsLocale(useEnglish: useEn);
+      if (!mounted ||
+          _voiceMuted ||
+          _isListening ||
+          _startingListen ||
+          epochAtStart != _speechRequestEpoch) {
+        return;
+      }
       await _flutterTts.setSpeechRate(_session.ttsRate);
-      if (mounted) setState(() => _isSpeaking = true);
+      if (!mounted ||
+          _voiceMuted ||
+          _isListening ||
+          _startingListen ||
+          epochAtStart != _speechRequestEpoch) {
+        return;
+      }
+      setState(() => _isSpeaking = true);
       await _flutterTts.stop();
+      if (!mounted ||
+          _isListening ||
+          _startingListen ||
+          epochAtStart != _speechRequestEpoch) {
+        if (mounted) setState(() => _isSpeaking = false);
+        return;
+      }
       await _flutterTts.speak(clean);
     } catch (e) {
       debugPrint('TTS speak exception: $e');
@@ -352,15 +508,21 @@ class _VoiceAssistantInterfaceWidgetState
   }
 
   Future<void> _stopSpeaking() async {
+    _speechRequestEpoch++;
     _cancelPendingResume();
+    final wasSpeaking = _isSpeaking;
     try {
       await _flutterTts.stop();
+      if (wasSpeaking) {
+        _lastTtsStoppedAt = DateTime.now();
+      }
       if (mounted) setState(() => _isSpeaking = false);
     } catch (_) {}
   }
 
   @override
   void dispose() {
+    _speechRequestEpoch++;
     _cancelPendingResume();
     _conversationMode = false;
     _micManuallyDisabled = true;
@@ -574,52 +736,117 @@ class _VoiceAssistantInterfaceWidgetState
     }
   }
 
-  Future<void> _startListening({bool userInitiated = true}) async {
+  Future<void> _startListening({
+    bool userInitiated = true,
+    bool isAutoRetry = false,
+  }) async {
+    if (_startingListen && !isAutoRetry) return;
+    _startingListen = true;
+    _speechRequestEpoch++;
     _cancelPendingResume();
-    if (!_speechAvailable) {
-      if (userInitiated && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isEn
-                  ? 'Microphone is unavailable. You can type your request below.'
-                  : 'الميكروفون غير متاح حالياً. يمكنك الكتابة من زر لوحة المفاتيح بالأسفل.',
-            ),
-          ),
-        );
-      }
-      return;
-    }
-    if (_isSpeaking) {
-      await _stopSpeaking();
-    }
-    setState(() {
-      _micManuallyDisabled = false;
-      _queryDispatchedForListen = false;
-      _isListening = true;
-      _liveTranscript = '';
-      _soundLevel = 0.2;
-    });
+
     try {
+      final wasSpeakingBeforeTap = _isSpeaking;
+      if (_isSpeaking) {
+        await _stopSpeaking();
+      }
+
+      // Request runtime microphone permission if needed on mobile devices
+      if (userInitiated && widget.enableSpeechInit && !kIsWeb) {
+        try {
+          var micStatus = await Permission.microphone.status;
+          if (!micStatus.isGranted) {
+            micStatus = await Permission.microphone.request();
+          }
+          if (!micStatus.isGranted) {
+            if (mounted) {
+              final permanentlyDenied = micStatus.isPermanentlyDenied;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    _isEn
+                        ? 'Please allow microphone access to use voice commands.'
+                        : 'يرجى السماح بصلاحية الميكروفون للتحدث مع المساعد الذكي.',
+                  ),
+                  action: permanentlyDenied
+                      ? SnackBarAction(
+                          label: _isEn ? 'Settings' : 'الإعدادات',
+                          onPressed: openAppSettings,
+                        )
+                      : null,
+                ),
+              );
+            }
+            return;
+          }
+        } catch (e) {
+          debugPrint('Mic permission check warning: $e');
+        }
+      }
+
+      // Lazy re-initialize speech engine if initial startup ran before permission grant
+      if (!_speechAvailable && widget.enableSpeechInit) {
+        await _initSpeech();
+      }
+
+      if (!mounted) return;
+
+      if (!_speechAvailable) {
+        if (userInitiated && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                _isEn
+                    ? 'Voice recognition is unavailable on this device. Please type below.'
+                    : 'خدمة التعرف الصوتي غير متوفرة حالياً على هذا الجهاز. يمكنك الكتابة من زر لوحة المفاتيح بالأسفل.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
+      // Ensure Android AudioFocus from TTS has fully released before opening mic
+      final msSinceTtsStop = _lastTtsStoppedAt == null
+          ? 99999
+          : DateTime.now().difference(_lastTtsStoppedAt!).inMilliseconds;
+      if (wasSpeakingBeforeTap || msSinceTtsStop < 450) {
+        final waitMs = (300 - msSinceTtsStop).clamp(160, 300);
+        await Future<void>.delayed(Duration(milliseconds: waitMs));
+      }
+      if (!mounted) return;
+
+      try {
+        if (_speech.isListening) {
+          await _speech.cancel();
+          await Future<void>.delayed(const Duration(milliseconds: 90));
+        }
+      } catch (_) {}
+      if (!mounted) return;
+
+      setState(() {
+        _micManuallyDisabled = false;
+        _queryDispatchedForListen = false;
+        if (!isAutoRetry) {
+          _retriedCurrentListen = false;
+        }
+        _isListening = true;
+        _liveTranscript = '';
+        _soundLevel = 0.2;
+        _listenStartedAt = DateTime.now();
+      });
+
+      final targetLocale =
+          _isEn ? (_resolvedEnglishSttLocale ?? 'en_US') : _resolvedArabicSttLocale;
+
       await _speech.listen(
         listenOptions: stt.SpeechListenOptions(
-          localeId: _isEn ? 'en_US' : 'ar_SA',
-          // Snappy end-of-speech detection: execute right after user finishes talking
-          listenFor: const Duration(seconds: 30),
-          pauseFor: const Duration(seconds: 2),
+          localeId: targetLocale,
+          listenFor: const Duration(seconds: 40),
+          pauseFor: const Duration(seconds: 8),
           partialResults: true,
-          enableHapticFeedback: true,
-          contextualPhrases: const [
-            'ONEWAY',
-            'وان واي',
-            'منحدر',
-            'مصعد',
-            'حمام مجهز',
-            'استغاثة',
-            'صاحب مكان',
-            'بطاقة الخدمات المتكاملة',
-            'التباين العالي',
-          ],
+          cancelOnError: false,
+          listenMode: stt.ListenMode.dictation,
         ),
         onSoundLevelChange: (level) {
           if (!mounted) return;
@@ -639,9 +866,10 @@ class _VoiceAssistantInterfaceWidgetState
           if (result.finalResult && words.trim().isNotEmpty) {
             _finalizeSpeechAndExecute(words);
           } else if (words.trim().isNotEmpty) {
-            // Auto-submit promptly if user pauses for ~1.8s after finishing sentence
+            // Only start post-speech silence timer AFTER actual words are heard,
+            // so the mic never closes prematurely before the user begins speaking.
             _speechEndTimer?.cancel();
-            _speechEndTimer = Timer(const Duration(milliseconds: 1850), () {
+            _speechEndTimer = Timer(const Duration(milliseconds: 2050), () {
               if (mounted && _isListening && _liveTranscript.trim().isNotEmpty) {
                 _finalizeSpeechAndExecute(_liveTranscript);
               }
@@ -657,10 +885,13 @@ class _VoiceAssistantInterfaceWidgetState
           _soundLevel = 0.0;
         });
       }
+    } finally {
+      _startingListen = false;
     }
   }
 
   Future<void> _disableMicAndPauseAssistant() async {
+    _speechRequestEpoch++;
     _cancelPendingResume();
     try {
       await _speech.cancel();
@@ -679,6 +910,7 @@ class _VoiceAssistantInterfaceWidgetState
   }
 
   Future<void> _toggleMic() async {
+    if (_startingListen) return;
     if (_isListening) {
       final captured = _liveTranscript.trim();
       if (captured.isNotEmpty) {
@@ -688,13 +920,9 @@ class _VoiceAssistantInterfaceWidgetState
         // User closed mic without speaking: stay quiet & idle.
         await _disableMicAndPauseAssistant();
       }
-    } else if (_isSpeaking) {
-      // User tapped mic while assistant was speaking: stop speaking immediately
-      // and start listening for the user's command right away!
-      await _stopSpeaking();
-      await _startListening(userInitiated: true);
     } else {
-      // Single-turn voice command: listen, answer & execute, then stay quiet until tapped again.
+      // If TTS is speaking, _startListening stops TTS cleanly, waits for
+      // Android AudioFocus release, and opens the mic without closing early.
       setState(() => _micManuallyDisabled = false);
       await _startListening(userInitiated: true);
     }

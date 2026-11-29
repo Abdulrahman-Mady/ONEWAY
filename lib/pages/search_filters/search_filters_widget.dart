@@ -97,12 +97,17 @@ class _SearchFiltersWidgetState extends State<SearchFiltersWidget>
         safeSetState(() {
           _model.voiceSearchQuery = result.recognizedWords;
         });
+        if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
+          _stopVoiceSearch();
+        }
       },
-      listenFor: const Duration(seconds: 30),
-      pauseFor: const Duration(seconds: 3),
-      localeId: 'ar_EG',
-      cancelOnError: true,
-      partialResults: true,
+      listenOptions: stt.SpeechListenOptions(
+        listenFor: const Duration(seconds: 35),
+        pauseFor: const Duration(seconds: 8),
+        cancelOnError: false,
+        partialResults: true,
+        listenMode: stt.ListenMode.dictation,
+      ),
     );
   }
 
@@ -121,6 +126,7 @@ class _SearchFiltersWidgetState extends State<SearchFiltersWidget>
     // Navigate to voice assistant interface with the query
     context.pushNamed(
       VoiceAssistantInterfaceWidget.routeName,
+      queryParameters: {'initialQuery': query},
       extra: {'initialQuery': query},
     );
   }
