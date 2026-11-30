@@ -309,7 +309,15 @@ class FirebaseAuthManager extends AuthManager
       if (userCredential?.user != null) {
         final authUser = OneWayEgyptFirebaseUser.fromUserCredential(userCredential!);
         currentUser = authUser;
-        await maybeCreateUser(userCredential.user!);
+        // The account is already signed in at this point. A slow or offline
+        // Firestore connection must not turn a successful login into a
+        // failure: AuthRouter.determineRoute() retries maybeCreateUser().
+        try {
+          await maybeCreateUser(userCredential.user!)
+              .timeout(const Duration(seconds: 8));
+        } catch (e) {
+          debugPrint('$authProvider sign-in: profile sync deferred ($e)');
+        }
         return authUser;
       }
       return null;
