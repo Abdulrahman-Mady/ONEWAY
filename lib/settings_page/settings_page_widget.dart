@@ -285,7 +285,11 @@ class _SettingsPageWidgetState extends State<SettingsPageWidget> {
           options: HttpsCallableOptions(timeout: const Duration(seconds: 15)),
         );
         final res = await callable.call(<String, dynamic>{});
-        if (res.data is Map && (res.data as Map)['deleted'] == true) {
+        final data = res.data;
+        // The Cloud Function returns {success: true}; accept {deleted: true}
+        // too so both server versions are recognised.
+        if (data is Map &&
+            (data['deleted'] == true || data['success'] == true)) {
           deletedOnServer = true;
         }
       } catch (_) {
@@ -327,6 +331,10 @@ class _SettingsPageWidgetState extends State<SettingsPageWidget> {
             'governorate': '',
             'gender': '',
             'mobility_type': '',
+            // Remove the remaining personal fields entirely.
+            'birth_date': FieldValue.delete(),
+            'access_needs': FieldValue.delete(),
+            'fcm_tokens': FieldValue.delete(),
             'updated_time': FieldValue.serverTimestamp(),
           });
         }

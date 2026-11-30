@@ -826,7 +826,7 @@ exports.deleteMyAccount = functions.https.onCall(async (_data, context) => {
     action: "self_account_deleted",
     targetUid: uid,
   });
-  return { success: true };
+  return { success: true, deleted: true };
 });
 
 // Automatically aggregate community review ratings onto places/{placeId}
