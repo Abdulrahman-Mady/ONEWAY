@@ -7,25 +7,41 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:977208268825:android:37eddd625bc6cba9b07288",
+        "mobilesdk_app_id": "1:977208268825:android:e289c104af9d8538b07288",
         "android_client_info": {
-          "package_name": "com.mycompany.onewayegypt"
+          "package_name": "com.onewayegypt.app"
         }
       },
       "oauth_client": [
         {
-          "client_id": "977208268825-andtvncqg7nh198vq7rfrtpjplb9i1v1.apps.googleusercontent.com",
+          "client_id": "977208268825-7m7gv0v7nq31ic086p4jhjm6s8j74l8l.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.mycompany.onewayegypt",
-            "certificate_hash": "9bbb3186b2189ef16d8f272bdab59362c395cbb4"
+            "package_name": "com.onewayegypt.app",
+            "certificate_hash": "7489b8a9b27b0b4ca1bd9f059cceb64174774ba2"
           }
         },
         {
-          "client_id": "977208268825-cf8dd4317ladp4blge3ddhl7ffuhqrid.apps.googleusercontent.com",
+          "client_id": "977208268825-fbl8gpt2od1pkia3kas2eg0803k4shoh.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.mycompany.onewayegypt",
+            "package_name": "com.onewayegypt.app",
+            "certificate_hash": "9515877c185223f84b95b43dbd93599446cb87a5"
+          }
+        },
+        {
+          "client_id": "977208268825-kqfngm5hjmd58uc0qvsv07mjk2l74q2u.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.onewayegypt.app",
+            "certificate_hash": "ce7db1e35c044b15013058aeab838c5b11c82ad8"
+          }
+        },
+        {
+          "client_id": "977208268825-o4o6rqggjj52gq61fkgbvbp71hoeielo.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.onewayegypt.app",
             "certificate_hash": "99948330f704e746c3ce77a61b48d0e0e4d5d4aa"
           }
         },
@@ -47,46 +63,10 @@
               "client_type": 3
             },
             {
-              "client_id": "977208268825-rl0583nfk8dtr2hboqvr45eeql43ok4l.apps.googleusercontent.com",
+              "client_id": "977208268825-d7gsm9agtv5qd0o3adk9pu0oibvu7dor.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.mycompany.onewayegypt"
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:977208268825:android:e289c104af9d8538b07288",
-        "android_client_info": {
-          "package_name": "com.onewayegypt.app"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "977208268825-asealapo7sea2qn794bl7nflutouevd1.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyAlPysBpMCCxLcvOhkeBlf9MiSEikIoens"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "977208268825-asealapo7sea2qn794bl7nflutouevd1.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "977208268825-rl0583nfk8dtr2hboqvr45eeql43ok4l.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.mycompany.onewayegypt"
+                "bundle_id": "com.onewayegypt.app"
               }
             }
           ]
