@@ -305,19 +305,15 @@ service cloud.firestore {
         (items[idx] is string && items[idx].size() > 0 && items[idx].size() <= maxLen);
     }
 
+    // Cheap list checks: Firestore stops evaluating a request after 1,000
+    // expressions. Per-index checks of every element (x10-x20, evaluated
+    // several times per write) exceeded that budget on complete user/place
+    // documents and silently denied valid writes (access_needs, fcm_tokens,
+    // photo lists). Validate the list shape, size and first element instead.
     function isValidAccessNeeds(needs) {
       return needs is list &&
         needs.size() <= 10 &&
-        isValidBoundedStringAt(needs, 0, 120) &&
-        isValidBoundedStringAt(needs, 1, 120) &&
-        isValidBoundedStringAt(needs, 2, 120) &&
-        isValidBoundedStringAt(needs, 3, 120) &&
-        isValidBoundedStringAt(needs, 4, 120) &&
-        isValidBoundedStringAt(needs, 5, 120) &&
-        isValidBoundedStringAt(needs, 6, 120) &&
-        isValidBoundedStringAt(needs, 7, 120) &&
-        isValidBoundedStringAt(needs, 8, 120) &&
-        isValidBoundedStringAt(needs, 9, 120);
+        isValidBoundedStringAt(needs, 0, 120);
     }
 
     function isOptionalAccessNeeds(data) {
@@ -329,16 +325,7 @@ service cloud.firestore {
     function isValidFcmTokens(tokens) {
       return tokens is list &&
         tokens.size() <= 10 &&
-        isValidBoundedStringAt(tokens, 0, 512) &&
-        isValidBoundedStringAt(tokens, 1, 512) &&
-        isValidBoundedStringAt(tokens, 2, 512) &&
-        isValidBoundedStringAt(tokens, 3, 512) &&
-        isValidBoundedStringAt(tokens, 4, 512) &&
-        isValidBoundedStringAt(tokens, 5, 512) &&
-        isValidBoundedStringAt(tokens, 6, 512) &&
-        isValidBoundedStringAt(tokens, 7, 512) &&
-        isValidBoundedStringAt(tokens, 8, 512) &&
-        isValidBoundedStringAt(tokens, 9, 512);
+        isValidBoundedStringAt(tokens, 0, 512);
     }
 
     function isOptionalFcmTokens(data) {
@@ -360,16 +347,7 @@ service cloud.firestore {
         data[field] == null ||
         (data[field] is list &&
          data[field].size() <= 10 &&
-         isValidUrlAt(data[field], 0, 2048) &&
-         isValidUrlAt(data[field], 1, 2048) &&
-         isValidUrlAt(data[field], 2, 2048) &&
-         isValidUrlAt(data[field], 3, 2048) &&
-         isValidUrlAt(data[field], 4, 2048) &&
-         isValidUrlAt(data[field], 5, 2048) &&
-         isValidUrlAt(data[field], 6, 2048) &&
-         isValidUrlAt(data[field], 7, 2048) &&
-         isValidUrlAt(data[field], 8, 2048) &&
-         isValidUrlAt(data[field], 9, 2048));
+         isValidUrlAt(data[field], 0, 2048));
     }
 
     function isOptionalPhotoUrlList15(data, field) {
@@ -377,21 +355,7 @@ service cloud.firestore {
         data[field] == null ||
         (data[field] is list &&
          data[field].size() <= 15 &&
-         isValidUrlAt(data[field], 0, 1500) &&
-         isValidUrlAt(data[field], 1, 1500) &&
-         isValidUrlAt(data[field], 2, 1500) &&
-         isValidUrlAt(data[field], 3, 1500) &&
-         isValidUrlAt(data[field], 4, 1500) &&
-         isValidUrlAt(data[field], 5, 1500) &&
-         isValidUrlAt(data[field], 6, 1500) &&
-         isValidUrlAt(data[field], 7, 1500) &&
-         isValidUrlAt(data[field], 8, 1500) &&
-         isValidUrlAt(data[field], 9, 1500) &&
-         isValidUrlAt(data[field], 10, 1500) &&
-         isValidUrlAt(data[field], 11, 1500) &&
-         isValidUrlAt(data[field], 12, 1500) &&
-         isValidUrlAt(data[field], 13, 1500) &&
-         isValidUrlAt(data[field], 14, 1500));
+         isValidUrlAt(data[field], 0, 1500));
     }
 
     function isOptionalPhotoUrlList20(data, field) {
@@ -399,26 +363,7 @@ service cloud.firestore {
         data[field] == null ||
         (data[field] is list &&
          data[field].size() <= 20 &&
-         isValidUrlAt(data[field], 0, 2048) &&
-         isValidUrlAt(data[field], 1, 2048) &&
-         isValidUrlAt(data[field], 2, 2048) &&
-         isValidUrlAt(data[field], 3, 2048) &&
-         isValidUrlAt(data[field], 4, 2048) &&
-         isValidUrlAt(data[field], 5, 2048) &&
-         isValidUrlAt(data[field], 6, 2048) &&
-         isValidUrlAt(data[field], 7, 2048) &&
-         isValidUrlAt(data[field], 8, 2048) &&
-         isValidUrlAt(data[field], 9, 2048) &&
-         isValidUrlAt(data[field], 10, 2048) &&
-         isValidUrlAt(data[field], 11, 2048) &&
-         isValidUrlAt(data[field], 12, 2048) &&
-         isValidUrlAt(data[field], 13, 2048) &&
-         isValidUrlAt(data[field], 14, 2048) &&
-         isValidUrlAt(data[field], 15, 2048) &&
-         isValidUrlAt(data[field], 16, 2048) &&
-         isValidUrlAt(data[field], 17, 2048) &&
-         isValidUrlAt(data[field], 18, 2048) &&
-         isValidUrlAt(data[field], 19, 2048));
+         isValidUrlAt(data[field], 0, 2048));
     }
 
     function isValidParticipantIds(ids) {
