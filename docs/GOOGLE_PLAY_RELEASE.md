@@ -82,11 +82,18 @@ adb logcat | Select-String "flutter|AndroidRuntime|FATAL"
 | المفتاح | SHA-1 | مُسجّل؟ |
 |---|---|---|
 | Debug | `99:94:83:30:F7:04:E7:46:C3:CE:77:A6:1B:48:D0:E0:E4:D5:D4:AA` | ✅ |
-| Upload key (`upload-keystore.jks`) | `CE:7D:B1:E3:5C:04:4B:15:01:30:58:AE:AB:83:8C:5B:11:C8:2A:D8` | ❌ أضفه |
-| App signing key (من Play Console ← Setup ← App signing) | انسخه من Play Console | ❌ أضفه |
+| Upload key (`upload-keystore.jks`) | `CE:7D:B1:E3:5C:04:4B:15:01:30:58:AE:AB:83:8C:5B:11:C8:2A:D8` | ✅ |
+| App signing key (من Play Console ← Setup ← App signing) | من Play Console (المفتاح الكلاسيكي) | ✅ |
 
 بدون مفتاح **App signing** لن يعمل تسجيل الدخول بـ Google ولا App Check (Play Integrity) في النسخة المنزّلة من المتجر.
 أضف أيضاً **SHA-256** للمفتاحين في: Firebase Console ← App Check ← تطبيق Android ← Play Integrity.
 
 ## 9. رقم الإصدار
 ارفع `version:` في `pubspec.yaml` قبل كل رفع (مثال: `1.0.1+4` ثم `1.0.2+5`)؛ Google Play يرفض أي `versionCode` مستخدم سابقاً.
+
+## 10. صور بطاقة المتجر (Store listing graphics)
+- كل الصور في `docs/play-store/`: رمز 512×512، رسم مميز 1024×500، و4 لقطات هاتف 1080×2160.
+- Google Play لا يقبل نسبة أطول من 2:1، ولقطة المحاكي 1080×2400 (2.22:1)؛ لذلك توضع كل لقطة داخل إطار 1080×2160 مع عنوان عربي.
+- طريقة الإنشاء: صفحة HTML تُصوَّر بـ Edge headless (يدعم تشكيل الحروف العربية وخط Cairo):
+  `msedge --headless=new --force-device-scale-factor=1 --window-size=1080,2160 --screenshot=out.png page.html`
+- إفصاح الذكاء الاصطناعي في Play: الرسم المميز ولقطة الشاشة الرئيسية مُعلَّمتان "مُنشأة/مُعدّلة بالذكاء الاصطناعي" لأنهما تحتويان رسم `home_skyline_band.jpg`؛ الرمز يُرسم برمجياً (`tool/generate_app_icon.py`).
