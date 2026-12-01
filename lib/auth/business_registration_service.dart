@@ -29,6 +29,7 @@ class BusinessRegistrationService {
   static const List<String> businessCategories = [
     'مطاعم وكافيهات',
     'طبي ومستشفيات',
+    'مراكز العلاج الطبيعي',
     'تسوق ومراكز تجارية',
     'فنادق وسياحة',
     'تعليم وجامعات',

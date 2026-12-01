@@ -83,9 +83,10 @@ adb logcat | Select-String "flutter|AndroidRuntime|FATAL"
 |---|---|---|
 | Debug | `99:94:83:30:F7:04:E7:46:C3:CE:77:A6:1B:48:D0:E0:E4:D5:D4:AA` | ✅ |
 | Upload key (`upload-keystore.jks`) | `CE:7D:B1:E3:5C:04:4B:15:01:30:58:AE:AB:83:8C:5B:11:C8:2A:D8` | ✅ |
-| App signing key (من Play Console ← Setup ← App signing) | من Play Console (المفتاح الكلاسيكي) | ✅ |
+| App signing key (المفتاح الذي يوقّع به Google Play النسخة المنزّلة من المتجر) | `8F:71:80:E8:87:BA:21:0B:01:6D:A5:AB:D2:10:C0:F5:57:9E:4B:0C` | ✅ (سُجّل في 1 ديسمبر 2026) |
 
 بدون مفتاح **App signing** لن يعمل تسجيل الدخول بـ Google ولا App Check (Play Integrity) في النسخة المنزّلة من المتجر.
+> **درس (ديسمبر 2026):** كانت بصمة SHA-256 لمفتاح App signing مسجّلة لكن SHA-1 لا، فرفض Google الدخول بخطأ `UNREGISTERED_ON_API_CONSOLE` / `Account reauth failed`. تسجيل الدخول بـ Google يعتمد على **SHA-1**. للتأكد من البصمة الفعلية لنسخة المتجر: اسحب الـ APK من الهاتف (`adb shell pm path com.onewayegypt.app` ثم `adb pull`) وشغّل `apksigner verify --print-certs base.apk`، ثم قارنها بـ `firebase apps:android:sha:list <appId>`.
 أضف أيضاً **SHA-256** للمفتاحين في: Firebase Console ← App Check ← تطبيق Android ← Play Integrity.
 
 ## 9. رقم الإصدار

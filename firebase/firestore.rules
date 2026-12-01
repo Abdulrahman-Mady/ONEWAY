@@ -160,7 +160,8 @@ rules_version = '2';
 //   emergencyContacts/{contactId}, auditLogs/{logId}, admin_notifications/{notificationId},
 //   field_assessment_requests/{requestId}, business_applications/{appId},
 //   routeReports/{reportId}, conversations/{conversationId}/messages/{messageId},
-//   subscriptions/{subscriptionId}, verificationCodes/{email}
+//   subscriptions/{subscriptionId}, verificationCodes/{email},
+//   contentReports/{reportId}, userBlocks/{blockerUid_blockedUid}
 // ============================================================================
 
 service cloud.firestore {
@@ -196,6 +197,12 @@ service cloud.firestore {
 
     function getUserRole() {
       return hasUserDoc() ? getUserData().get('role', '') : '';
+    }
+
+    // Account suspended from posting public content by a moderator
+    // (Content moderation tab in the admin dashboard).
+    function isSuspendedUser() {
+      return hasUserDoc() && getUserData().get('suspended', false) == true;
     }
 
     function isSuperAdmin() {
@@ -404,7 +411,12 @@ service cloud.firestore {
           'has_uploaded_place', 'fcm_tokens',
           'suspended', 'suspension_reason'
         ]) &&
-        (!('uid' in data) || isNonEmptyString(data.uid, 128)) &&
+        isValidUserFields(data);
+    }
+
+    // Per-field checks of a user profile (without the key whitelist).
+    function isValidUserFields(data) {
+      return (!('uid' in data) || isNonEmptyString(data.uid, 128)) &&
         (!('role' in data) ||
          (data.role is string &&
           data.role in ['user', 'businessOwner', 'moderator', 'admin', 'superAdmin'])) &&
@@ -430,6 +442,27 @@ service cloud.firestore {
         isOptionalFcmTokens(data) &&
         isOptionalBool(data, 'suspended') &&
         isOptionalString(data, 'suspension_reason', 500);
+    }
+
+    // Owner profile update. `changed` is computed once (each diff() walks the
+    // whole document) and the key whitelist is enforced by changed.hasOnly,
+    // so only the field types are re-checked: complete profiles otherwise ran
+    // past the 1,000-expression budget and every owner update was denied.
+    function isValidOwnerUserUpdate() {
+      let data = request.resource.data;
+      let changed = data.diff(resource.data).affectedKeys();
+      return changed.hasOnly([
+          'display_name', 'phone_number', 'photo_url', 'email', 'updated_time',
+          'email_verified', 'phone_verified', 'gender', 'birth_date', 'address',
+          'governorate', 'mobility_type', 'access_needs', 'profile_completed',
+          'business_application_id', 'business_application_status', 'business_status',
+          'has_uploaded_place', 'fcm_tokens'
+        ]) &&
+        (!changed.hasAny(['business_application_status']) ||
+         data.business_application_status == null ||
+         data.business_application_status in ['pending', 'none', '']) &&
+        (!changed.hasAny(['email_verified']) || emailVerifiedMatchesAuth(data)) &&
+        isValidUserFields(data);
     }
 
     function isValidRoleUpdate(allowedRoles) {
@@ -497,49 +530,51 @@ service cloud.firestore {
         data.amenities == null ||
         (data.amenities is list &&
          data.amenities.size() <= 30 &&
-         isValidBoundedStringAt(data.amenities, 0, 120) &&
-         isValidBoundedStringAt(data.amenities, 1, 120) &&
-         isValidBoundedStringAt(data.amenities, 2, 120) &&
-         isValidBoundedStringAt(data.amenities, 3, 120) &&
-         isValidBoundedStringAt(data.amenities, 4, 120) &&
-         isValidBoundedStringAt(data.amenities, 5, 120) &&
-         isValidBoundedStringAt(data.amenities, 6, 120) &&
-         isValidBoundedStringAt(data.amenities, 7, 120) &&
-         isValidBoundedStringAt(data.amenities, 8, 120) &&
-         isValidBoundedStringAt(data.amenities, 9, 120) &&
-         isValidBoundedStringAt(data.amenities, 10, 120) &&
-         isValidBoundedStringAt(data.amenities, 11, 120) &&
-         isValidBoundedStringAt(data.amenities, 12, 120) &&
-         isValidBoundedStringAt(data.amenities, 13, 120) &&
-         isValidBoundedStringAt(data.amenities, 14, 120) &&
-         isValidBoundedStringAt(data.amenities, 15, 120) &&
-         isValidBoundedStringAt(data.amenities, 16, 120) &&
-         isValidBoundedStringAt(data.amenities, 17, 120) &&
-         isValidBoundedStringAt(data.amenities, 18, 120) &&
-         isValidBoundedStringAt(data.amenities, 19, 120) &&
-         isValidBoundedStringAt(data.amenities, 20, 120) &&
-         isValidBoundedStringAt(data.amenities, 21, 120) &&
-         isValidBoundedStringAt(data.amenities, 22, 120) &&
-         isValidBoundedStringAt(data.amenities, 23, 120) &&
-         isValidBoundedStringAt(data.amenities, 24, 120) &&
-         isValidBoundedStringAt(data.amenities, 25, 120) &&
-         isValidBoundedStringAt(data.amenities, 26, 120) &&
-         isValidBoundedStringAt(data.amenities, 27, 120) &&
-         isValidBoundedStringAt(data.amenities, 28, 120) &&
-         isValidBoundedStringAt(data.amenities, 29, 120));
+         isValidBoundedStringAt(data.amenities, 0, 120));
+    }
+
+    function placeFieldNames() {
+      return [
+        'name', 'category', 'description', 'photo_url', 'photos',
+        'entrance_photo_url', 'elevator_photo_url', 'restroom_photo_url',
+        'address', 'governorate', 'city', 'location', 'geo',
+        'phone_number', 'website', 'opening_hours', 'accessibility_features',
+        'amenities', 'data_source', 'external_id',
+        'verification_status', 'verified_by', 'last_verified_at',
+        'verification_evidence', 'rating', 'review_count',
+        'created_at', 'updated_at', 'business_id'
+      ];
+    }
+
+    function isValidVerificationStatus(data) {
+      return !('verification_status' in data) ||
+        data.verification_status == null ||
+        (data.verification_status is string &&
+         data.verification_status in ['verified', 'needsUpdate', 'pending', 'rejected', 'unverified']);
+    }
+
+    // Place writes by admins (create, approve a community suggestion, edit,
+    // verify). Firestore stops evaluating a request after 1,000 expressions, and
+    // the full per-field isValidPlace check of a complete place document plus
+    // the admin lookups went past it, so every admin place write was denied.
+    // Admins are trusted operators: keep the field whitelist and the fields that
+    // search and the map depend on, and check only the shape of the rest.
+    function isValidAdminPlace(data) {
+      return hasOnlyAllowedFields(data, placeFieldNames()) &&
+        'name' in data && isNonEmptyString(data.name, 200) &&
+        'category' in data && isNonEmptyString(data.category, 100) &&
+        isOptionalLatLng(data, 'location') &&
+        isOptionalGeo(data) &&
+        isValidVerificationStatus(data) &&
+        isOptionalMap(data, 'accessibility_features', 16) &&
+        isOptionalList(data, 'amenities', 30) &&
+        isOptionalList(data, 'photos', 20) &&
+        (!('rating' in data) || data.rating == null ||
+         (data.rating is number && data.rating >= 0 && data.rating <= 5));
     }
 
     function isValidPlace(data) {
-      return hasOnlyAllowedFields(data, [
-          'name', 'category', 'description', 'photo_url', 'photos',
-          'entrance_photo_url', 'elevator_photo_url', 'restroom_photo_url',
-          'address', 'governorate', 'city', 'location', 'geo',
-          'phone_number', 'website', 'opening_hours', 'accessibility_features',
-          'amenities', 'data_source', 'external_id',
-          'verification_status', 'verified_by', 'last_verified_at',
-          'verification_evidence', 'rating', 'review_count',
-          'created_at', 'updated_at', 'business_id'
-        ]) &&
+      return hasOnlyAllowedFields(data, placeFieldNames()) &&
         'name' in data && isNonEmptyString(data.name, 200) &&
         'category' in data && isNonEmptyString(data.category, 100) &&
         isOptionalString(data, 'description', 3000) &&
@@ -560,10 +595,7 @@ service cloud.firestore {
         isOptionalAmenities(data) &&
         isOptionalString(data, 'data_source', 64) &&
         isOptionalString(data, 'external_id', 128) &&
-        (!('verification_status' in data) ||
-         data.verification_status == null ||
-         (data.verification_status is string &&
-          data.verification_status in ['verified', 'needsUpdate', 'pending', 'rejected', 'unverified'])) &&
+        isValidVerificationStatus(data) &&
         isOptionalString(data, 'verified_by', 254) &&
         isOptionalTimestamp(data, 'last_verified_at') &&
         isOptionalString(data, 'verification_evidence', 2000) &&
@@ -576,8 +608,8 @@ service cloud.firestore {
         isOptionalString(data, 'business_id', 128);
     }
 
-    function isValidBusiness(data) {
-      return hasOnlyAllowedFields(data, [
+    function businessFieldNames() {
+      return [
           'ownerId', 'business_name', 'businessName', 'category',
           'phone_number', 'phoneNumber', 'email',
           'status', 'verificationStatus', 'verification_status',
@@ -599,82 +631,81 @@ service cloud.firestore {
           'verified_by', 'verifiedBy', 'verified_at', 'verifiedAt',
           'created_at', 'updated_at', 'submittedAt',
           'approved_at', 'rejected_at', 'suspended_at'
-        ]) &&
+      ];
+    }
+
+    // Business (place owner) documents. Firestore stops evaluating a request
+    // after 1,000 expressions; the previous per-field check of about 70 fields
+    // plus the create/update conditions went past it, so every owner
+    // application, admin approval/rejection and owner edit was denied. This keeps
+    // the field whitelist, identity, status values, plan, and the fields copied
+    // into a public place on approval (checked again by isValidAdminPlace).
+    function isValidBusinessCore(data) {
+      return hasOnlyAllowedFields(data, businessFieldNames()) &&
         'ownerId' in data && isNonEmptyString(data.ownerId, 128) &&
         (('business_name' in data && isNonEmptyString(data.business_name, 200)) ||
          ('businessName' in data && isNonEmptyString(data.businessName, 200))) &&
-        isOptionalString(data, 'business_name', 200) &&
-        isOptionalString(data, 'businessName', 200) &&
         'category' in data && isNonEmptyString(data.category, 100) &&
-        (('status' in data && data.status is string) ||
-         ('verificationStatus' in data && data.verificationStatus is string) ||
-         ('verification_status' in data && data.verification_status is string)) &&
         (!('status' in data) || data.status == null ||
-         (data.status is string &&
-          data.status in ['pending', 'active', 'verified', 'approved', 'rejected', 'suspended'])) &&
+         data.status in ['pending', 'active', 'verified', 'approved', 'rejected', 'suspended']) &&
         (!('verificationStatus' in data) || data.verificationStatus == null ||
-         (data.verificationStatus is string &&
-          data.verificationStatus in ['pending', 'verified', 'approved', 'active', 'rejected', 'suspended', 'unverified', 'needsUpdate'])) &&
+         data.verificationStatus in ['pending', 'verified', 'approved', 'active', 'rejected', 'suspended', 'unverified', 'needsUpdate']) &&
         (!('verification_status' in data) || data.verification_status == null ||
-         (data.verification_status is string &&
-          data.verification_status in ['pending', 'verified', 'approved', 'active', 'rejected', 'suspended', 'unverified', 'needsUpdate'])) &&
+         data.verification_status in ['pending', 'verified', 'approved', 'active', 'rejected', 'suspended', 'unverified', 'needsUpdate']) &&
         (!('subscription_tier' in data) || data.subscription_tier == null ||
-         (data.subscription_tier is string &&
-          data.subscription_tier in ['free', 'basic', 'pro', 'premium', 'enterprise'])) &&
-        isOptionalString(data, 'phone_number', 40) &&
-        isOptionalString(data, 'phoneNumber', 40) &&
-        isOptionalString(data, 'email', 254) &&
-        isOptionalList(data, 'branch_place_ids', 50) &&
-        isOptionalString(data, 'description', 3000) &&
-        isOptionalString(data, 'address', 500) &&
-        isOptionalString(data, 'governorate', 100) &&
-        isOptionalString(data, 'city', 100) &&
-        isOptionalString(data, 'opening_hours', 200) &&
-        isOptionalString(data, 'openingHours', 200) &&
-        isOptionalString(data, 'website', 500) &&
+         data.subscription_tier in ['free', 'basic', 'pro', 'premium', 'enterprise']) &&
         isOptionalLatLng(data, 'location') &&
         isOptionalGeo(data) &&
-        isOptionalMap(data, 'workingHours', 14) &&
-        isOptionalMap(data, 'working_hours', 14) &&
-        isOptionalList(data, 'services', 30) &&
-        isOptionalAccessibilityFeatures(data) &&
-        isOptionalAmenities(data) &&
-        isOptionalString(data, 'ownerName', 150) &&
-        isOptionalString(data, 'owner_name', 150) &&
-        isOptionalString(data, 'ownerPhone', 40) &&
-        isOptionalString(data, 'owner_phone', 40) &&
-        isOptionalString(data, 'ownerEmail', 254) &&
-        isOptionalString(data, 'owner_email', 254) &&
-        isOptionalUrl(data, 'photo_url', 2048) &&
-        isOptionalUrl(data, 'photoUrl', 2048) &&
-        isOptionalUrl(data, 'entrance_photo_url', 2048) &&
-        isOptionalUrl(data, 'entrancePhotoUrl', 2048) &&
-        isOptionalUrl(data, 'elevator_photo_url', 2048) &&
-        isOptionalUrl(data, 'elevatorPhotoUrl', 2048) &&
-        isOptionalUrl(data, 'restroom_photo_url', 2048) &&
-        isOptionalUrl(data, 'restroomPhotoUrl', 2048) &&
-        isOptionalUrl(data, 'logoUrl', 2048) &&
-        isOptionalUrl(data, 'logo_url', 2048) &&
-        isOptionalPhotoUrlList20(data, 'photos') &&
-        isOptionalPhotoUrlList20(data, 'imageUrls') &&
-        isOptionalPhotoUrlList20(data, 'image_urls') &&
-        isOptionalBool(data, 'has_pending_edits') &&
-        isOptionalMap(data, 'pending_edits', 30) &&
-        isOptionalString(data, 'last_edit_summary', 1000) &&
-        isOptionalString(data, 'claimed_existing_place_id', 128) &&
-        isOptionalString(data, 'admin_notes', 2000) &&
-        isOptionalString(data, 'rejection_reason', 2000) &&
-        isOptionalString(data, 'suspension_reason', 2000) &&
-        isOptionalString(data, 'verified_by', 254) &&
-        isOptionalString(data, 'verifiedBy', 254) &&
-        isOptionalTimestamp(data, 'verified_at') &&
-        isOptionalTimestamp(data, 'verifiedAt') &&
-        isOptionalTimestamp(data, 'created_at') &&
-        isOptionalTimestamp(data, 'updated_at') &&
-        isOptionalTimestamp(data, 'submittedAt') &&
-        isOptionalTimestamp(data, 'approved_at') &&
-        isOptionalTimestamp(data, 'rejected_at') &&
-        isOptionalTimestamp(data, 'suspended_at');
+        isOptionalList(data, 'branch_place_ids', 50) &&
+        isOptionalMap(data, 'accessibility_features', 16) &&
+        isOptionalList(data, 'amenities', 30) &&
+        isOptionalList(data, 'imageUrls', 20) &&
+        isOptionalList(data, 'photos', 20) &&
+        isOptionalString(data, 'claimed_existing_place_id', 128);
+    }
+
+    // Owner edit of their own business: editable fields only, no self-approval,
+    // nothing while suspended. `changed` is computed once (each diff() walks the
+    // whole document).
+    function isValidOwnerBusinessUpdate() {
+      let data = request.resource.data;
+      let before = resource.data;
+      let changed = data.diff(before).affectedKeys();
+      return before.ownerId == request.auth.uid &&
+        before.get('status', 'pending') != 'suspended' &&
+        before.get('verificationStatus', 'pending') != 'suspended' &&
+        before.get('verification_status', 'pending') != 'suspended' &&
+        changed.hasOnly([
+          'business_name', 'businessName', 'category',
+          'phone_number', 'phoneNumber', 'email',
+          'ownerName', 'owner_name', 'ownerPhone', 'owner_phone',
+          'ownerEmail', 'owner_email',
+          'description', 'address', 'governorate', 'city',
+          'opening_hours', 'openingHours', 'website', 'location', 'geo',
+          'workingHours', 'working_hours', 'services',
+          'accessibility_features', 'amenities',
+          'photo_url', 'photoUrl',
+          'entrance_photo_url', 'entrancePhotoUrl',
+          'elevator_photo_url', 'elevatorPhotoUrl',
+          'restroom_photo_url', 'restroomPhotoUrl',
+          'logoUrl', 'logo_url',
+          'photos', 'imageUrls', 'image_urls',
+          'branch_place_ids',
+          'has_pending_edits', 'pending_edits', 'last_edit_summary',
+          'updated_at', 'status', 'verificationStatus', 'verification_status'
+        ]) &&
+        (!changed.hasAny(['status']) ||
+         data.status == before.get('status', null) ||
+         (before.get('status', '') == 'rejected' && data.status == 'pending')) &&
+        (!changed.hasAny(['verificationStatus']) ||
+         data.verificationStatus == before.get('verificationStatus', null) ||
+         (before.get('verificationStatus', '') in ['rejected', 'needsUpdate', 'unverified'] &&
+          data.verificationStatus == 'pending')) &&
+        (!changed.hasAny(['verification_status']) ||
+         data.verification_status == before.get('verification_status', null) ||
+         (before.get('verification_status', '') in ['rejected', 'needsUpdate', 'unverified'] &&
+          data.verification_status == 'pending')) &&
+        isValidBusinessCore(data);
     }
 
     function isValidAccessibilityReport(data) {
@@ -703,6 +734,51 @@ service cloud.firestore {
         isOptionalString(data, 'previous_admin_notes', 2000) &&
         isOptionalTimestamp(data, 'created_at') &&
         isOptionalTimestamp(data, 'updated_at');
+    }
+
+    // Content reports (Google Play UGC policy): a report about a review,
+    // a user, or a place's public content.
+    function isValidContentReport(data) {
+      return hasOnlyAllowedFields(data, [
+          'reporter_id', 'target_type', 'target_id', 'target_owner_id', 'place_id',
+          'reason', 'details', 'content_snapshot', 'status', 'created_at',
+          'admin_action', 'resolved_by', 'resolved_at'
+        ]) &&
+        isNonEmptyString(data.reporter_id, 128) &&
+        data.target_type in ['review', 'user', 'place'] &&
+        isNonEmptyString(data.target_id, 128) &&
+        data.target_owner_id is string && data.target_owner_id.size() <= 128 &&
+        isOptionalString(data, 'place_id', 128) &&
+        data.reason in ['spam', 'offensive', 'harassment', 'sexual', 'violence',
+                        'false_info', 'personal_info', 'other'] &&
+        isOptionalString(data, 'details', 1000) &&
+        isOptionalString(data, 'content_snapshot', 2000) &&
+        data.status in ['open', 'actioned', 'dismissed'] &&
+        data.created_at is timestamp &&
+        isOptionalString(data, 'admin_action', 60) &&
+        isOptionalString(data, 'resolved_by', 128) &&
+        isOptionalTimestamp(data, 'resolved_at');
+    }
+
+    // The reported target exists and its author is recorded truthfully.
+    function isTruthfulReportTarget(data) {
+      return (data.target_type == 'review' &&
+              exists(/databases/$(database)/documents/reviews/$(data.target_id)) &&
+              get(/databases/$(database)/documents/reviews/$(data.target_id)).data.get('createdBy', '') == data.target_owner_id) ||
+             (data.target_type == 'user' && data.target_owner_id == data.target_id) ||
+             (data.target_type == 'place' && data.target_owner_id == '' &&
+              exists(/databases/$(database)/documents/places/$(data.target_id)));
+    }
+
+    function isValidUserBlock(data) {
+      return hasOnlyAllowedFields(data, [
+          'blocker_id', 'blocked_id', 'blocked_name', 'created_at'
+        ]) &&
+        isNonEmptyString(data.blocker_id, 128) &&
+        isNonEmptyString(data.blocked_id, 128) &&
+        data.blocker_id != data.blocked_id &&
+        isOptionalString(data, 'blocked_name', 120) &&
+        data.created_at is timestamp;
     }
 
     function isValidReview(data) {
@@ -826,41 +902,22 @@ service cloud.firestore {
           'reviewed_by', 'reviewed_at', 'admin_notes',
           'rejection_reason', 'published_place_id'
         ]) &&
+        // Light checks to stay under the 1,000-expression budget (the full
+        // per-field version denied complete suggestions, which then arrived
+        // through the app's reduced fallback). Moderators review every
+        // suggestion, and publishing re-checks it with isValidAdminPlace.
         'place_name' in data && isNonEmptyString(data.place_name, 150) &&
         'category' in data && isNonEmptyString(data.category, 80) &&
         'submittedBy' in data && isNonEmptyString(data.submittedBy, 128) &&
-        'status' in data && data.status is string &&
+        'status' in data &&
         data.status in ['pending', 'new', 'underReview', 'approved', 'rejected'] &&
         'created_at' in data && data.created_at is timestamp &&
-        isOptionalString(data, 'description', 2000) &&
-        isOptionalString(data, 'address', 500) &&
-        isOptionalString(data, 'governorate', 100) &&
-        isOptionalString(data, 'city', 100) &&
-        isOptionalString(data, 'phone_number', 40) &&
-        isOptionalString(data, 'opening_hours', 200) &&
-        isOptionalString(data, 'website', 500) &&
         isOptionalLatLng(data, 'location') &&
         isOptionalGeo(data) &&
-        isOptionalUrl(data, 'photo_url', 1500) &&
-        isOptionalUrl(data, 'entrance_photo_url', 1500) &&
-        isOptionalUrl(data, 'entrancePhotoUrl', 1500) &&
-        isOptionalUrl(data, 'elevator_photo_url', 1500) &&
-        isOptionalUrl(data, 'elevatorPhotoUrl', 1500) &&
-        isOptionalUrl(data, 'restroom_photo_url', 1500) &&
-        isOptionalUrl(data, 'restroomPhotoUrl', 1500) &&
-        isOptionalPhotoUrlList15(data, 'photos') &&
-        isOptionalAccessibilityFeatures(data) &&
-        isOptionalAmenities(data) &&
-        isOptionalString(data, 'submitter_name', 150) &&
-        isOptionalString(data, 'submitter_email', 200) &&
-        isOptionalString(data, 'submitter_phone', 40) &&
-        isOptionalString(data, 'source', 60) &&
-        isOptionalTimestamp(data, 'updated_at') &&
-        isOptionalString(data, 'reviewed_by', 254) &&
-        isOptionalTimestamp(data, 'reviewed_at') &&
-        isOptionalString(data, 'admin_notes', 2000) &&
-        isOptionalString(data, 'rejection_reason', 2000) &&
-        isOptionalString(data, 'published_place_id', 128);
+        isOptionalMap(data, 'accessibility_features', 16) &&
+        isOptionalList(data, 'amenities', 30) &&
+        isOptionalList(data, 'photos', 15) &&
+        isOptionalString(data, 'description', 2000);
     }
 
     function isValidRouteReport(data) {
@@ -938,35 +995,26 @@ service cloud.firestore {
       // suspended, suspension_reason). Includes access_needs, profile_completed,
       // business_application_id, business_application_status, business_status,
       // has_uploaded_place, and fcm_tokens.
-      allow update: if isRegisteredUser() && isOwner(userId) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'display_name', 'phone_number', 'photo_url', 'email', 'updated_time',
-          'email_verified', 'phone_verified', 'gender', 'birth_date', 'address',
-          'governorate', 'mobility_type', 'access_needs', 'profile_completed',
-          'business_application_id', 'business_application_status', 'business_status',
-          'has_uploaded_place', 'fcm_tokens'
-        ]) &&
-        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['fcm_tokens']) ||
-         isOptionalFcmTokens(request.resource.data)) &&
-        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['access_needs']) ||
-         isOptionalAccessNeeds(request.resource.data)) &&
-        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['business_application_status']) ||
-         request.resource.data.business_application_status == null ||
-         request.resource.data.business_application_status in ['pending', 'none', '']) &&
-        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email_verified']) ||
-         emailVerifiedMatchesAuth(request.resource.data)) &&
-        isValidUser(request.resource.data);
+      // Each update rule is wrapped in `guard ? (...) : false`: the rules
+      // language evaluates every operand of && and ||, and all of it counts
+      // toward the 1,000-expression budget, so without the guard a rule that
+      // does not apply still spent its full cost and admin multi-field updates
+      // (suspension, role + updated_time) were denied. `?:` evaluates one branch.
+      allow update: if isOwner(userId) ? isValidOwnerUserUpdate() : false;
 
       // Admins and superAdmins can manage canonical user roles and account suspension:
       // - superAdmin can assign ['user', 'businessOwner', 'admin', 'superAdmin'] on any user
       // - admin (non-superAdmin) can assign ['user', 'businessOwner', 'admin'] on non-superAdmin users only
-      allow update: if isRegisteredUser() && isValidUser(request.resource.data) && (
-        (isSuperAdmin() &&
-         isValidRoleUpdate(['user', 'businessOwner', 'admin', 'superAdmin'])) ||
-        (isAdmin() &&
-         resource.data.get('role', 'user') != 'superAdmin' &&
-         isValidRoleUpdate(['user', 'businessOwner', 'admin']))
-      );
+      // isValidRoleUpdate limits the change to role/suspension/business-status
+      // keys and validates each of them; the untouched fields were validated
+      // when they were written. Re-running isValidUser on a complete profile
+      // here pushed admin updates past the 1,000-expression budget.
+      allow update: if isAdmin() ? (
+        isSuperAdmin()
+          ? isValidRoleUpdate(['user', 'businessOwner', 'admin', 'superAdmin'])
+          : (resource.data.get('role', 'user') != 'superAdmin' &&
+             isValidRoleUpdate(['user', 'businessOwner', 'admin']))
+      ) : false;
 
       // Only superAdmins can delete superAdmin docs; admins can delete other users
       allow delete: if isSuperAdmin() ||
@@ -984,22 +1032,24 @@ service cloud.firestore {
       );
 
       // Only admins can create places
-      allow create: if isAdmin() &&
-        isValidPlace(request.resource.data);
+      allow create: if isAdmin() ? isValidAdminPlace(request.resource.data) : false;
 
       // Admins can update places; linked approved business owners can update
       // non-verification/non-rating/non-import metadata only.
-      allow update: if isRegisteredUser() && isValidPlace(request.resource.data) && (
-        (isAdmin() &&
-          areImmutableFieldsUnchanged(['created_at'])) ||
-        (isBusinessOwner() &&
-         (('business_id' in resource.data && isBusinessOwnerOf(resource.data.business_id)) ||
-          isBusinessOwnerOf(placeId)) &&
-         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-           'verification_status', 'verified_by', 'last_verified_at',
-           'verification_evidence', 'rating', 'review_count',
-           'business_id', 'data_source', 'external_id', 'created_at'
-         ]))
+      allow update: if isAdmin() ? (
+        areImmutableFieldsUnchanged(['created_at']) &&
+        isValidAdminPlace(request.resource.data)
+      ) : (
+        isRegisteredUser() &&
+        isBusinessOwner() &&
+        (('business_id' in resource.data && isBusinessOwnerOf(resource.data.business_id)) ||
+         isBusinessOwnerOf(placeId)) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'verification_status', 'verified_by', 'last_verified_at',
+          'verification_evidence', 'rating', 'review_count',
+          'business_id', 'data_source', 'external_id', 'created_at'
+        ]) &&
+        isValidPlace(request.resource.data)
       );
 
       // Only admins can delete places
@@ -1019,8 +1069,8 @@ service cloud.firestore {
 
       // Registered non-anonymous users can submit new business applications or place claims
       // (pending verificationStatus/status + free tier only; no admin moderation fields).
-      allow create: if isRegisteredUser() &&
-        request.resource.data.ownerId == request.auth.uid &&
+      allow create: if (isRegisteredUser() &&
+                        request.resource.data.ownerId == request.auth.uid) ? (
         (('verificationStatus' in request.resource.data &&
           request.resource.data.verificationStatus == 'pending') ||
          ('verification_status' in request.resource.data &&
@@ -1040,52 +1090,18 @@ service cloud.firestore {
           'verified_at', 'verifiedAt', 'verified_by', 'verifiedBy',
           'admin_notes', 'rejection_reason', 'suspension_reason'
         ]) &&
-        isValidBusiness(request.resource.data);
+        isValidBusinessCore(request.resource.data)
+      ) : false;
 
       // - Admins / Moderators can update verification, status, moderation, and venue fields
       //   (keeping ownerId, created_at, submittedAt immutable).
       // - Registered owners (non-suspended) can update editable business, contact, photo,
       //   location, accessibility, and pending-edit fields without escalating status or
       //   verificationStatus to 'verified'/'active'/'approved' or changing ownerId.
-      allow update: if isRegisteredUser() && isValidBusiness(request.resource.data) && (
-        ((isAdmin() || isModerator()) &&
-         areImmutableFieldsUnchanged(['ownerId', 'created_at', 'submittedAt'])) ||
-        (resource.data.ownerId == request.auth.uid &&
-         resource.data.get('status', 'pending') != 'suspended' &&
-         resource.data.get('verificationStatus', 'pending') != 'suspended' &&
-         resource.data.get('verification_status', 'pending') != 'suspended' &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-           'business_name', 'businessName', 'category',
-           'phone_number', 'phoneNumber', 'email',
-           'ownerName', 'owner_name', 'ownerPhone', 'owner_phone',
-           'ownerEmail', 'owner_email',
-           'description', 'address', 'governorate', 'city',
-           'opening_hours', 'openingHours', 'website', 'location', 'geo',
-           'workingHours', 'working_hours', 'services',
-           'accessibility_features', 'amenities',
-           'photo_url', 'photoUrl',
-           'entrance_photo_url', 'entrancePhotoUrl',
-           'elevator_photo_url', 'elevatorPhotoUrl',
-           'restroom_photo_url', 'restroomPhotoUrl',
-           'logoUrl', 'logo_url',
-           'photos', 'imageUrls', 'image_urls',
-           'branch_place_ids',
-           'has_pending_edits', 'pending_edits', 'last_edit_summary',
-           'updated_at', 'status', 'verificationStatus', 'verification_status'
-         ]) &&
-         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) ||
-          request.resource.data.status == resource.data.get('status', null) ||
-          (resource.data.get('status', '') == 'rejected' &&
-           request.resource.data.status == 'pending')) &&
-         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verificationStatus']) ||
-          request.resource.data.verificationStatus == resource.data.get('verificationStatus', null) ||
-          (resource.data.get('verificationStatus', '') in ['rejected', 'needsUpdate', 'unverified'] &&
-           request.resource.data.verificationStatus == 'pending')) &&
-         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verification_status']) ||
-          request.resource.data.verification_status == resource.data.get('verification_status', null) ||
-          (resource.data.get('verification_status', '') in ['rejected', 'needsUpdate', 'unverified'] &&
-           request.resource.data.verification_status == 'pending')))
-      );
+      allow update: if isModerator() ? (
+        areImmutableFieldsUnchanged(['ownerId', 'created_at', 'submittedAt']) &&
+        isValidBusinessCore(request.resource.data)
+      ) : (isRegisteredUser() ? isValidOwnerBusinessUpdate() : false);
 
       // Only admins can delete businesses
       allow delete: if isAdmin();
@@ -1171,11 +1187,13 @@ service cloud.firestore {
       allow create: if isRegisteredUser() &&
         request.resource.data.createdBy == request.auth.uid &&
         request.resource.data.status == 'published' &&
+        !isSuspendedUser() &&
         isValidReview(request.resource.data);
 
       allow update: if isRegisteredUser() && isValidReview(request.resource.data) && (
         (resource.data.createdBy == request.auth.uid &&
          resource.data.status == 'published' &&
+         !isSuspendedUser() &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
            'rating', 'comment', 'updated_at'
          ])) ||
@@ -1184,6 +1202,53 @@ service cloud.firestore {
       );
 
       allow delete: if isAdmin();
+    }
+
+    // Content reports - any registered user can report public content; only the
+    // reporter and moderators can read; only moderators resolve.
+    match /contentReports/{reportId} {
+      allow read: if isRegisteredUser() && (
+        resource.data.reporter_id == request.auth.uid ||
+        isModerator()
+      );
+
+      allow create: if isRegisteredUser() &&
+        request.resource.data.reporter_id == request.auth.uid &&
+        request.resource.data.status == 'open' &&
+        request.resource.data.created_at == request.time &&
+        !('admin_action' in request.resource.data) &&
+        !('resolved_by' in request.resource.data) &&
+        !('resolved_at' in request.resource.data) &&
+        request.resource.data.target_owner_id != request.auth.uid &&
+        isValidContentReport(request.resource.data) &&
+        isTruthfulReportTarget(request.resource.data);
+
+      allow update: if isModerator() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'admin_action', 'resolved_by', 'resolved_at'
+        ]) &&
+        request.resource.data.status in ['actioned', 'dismissed'] &&
+        request.resource.data.resolved_by == request.auth.uid &&
+        isValidContentReport(request.resource.data);
+
+      // Reporters can withdraw their own reports (also used on account deletion).
+      allow delete: if isRegisteredUser() && (
+        resource.data.reporter_id == request.auth.uid || isAdmin()
+      );
+    }
+
+    // User blocks - strictly owner-scoped; document id is "{blocker}_{blocked}".
+    match /userBlocks/{blockId} {
+      allow read: if isRegisteredUser() &&
+        resource.data.blocker_id == request.auth.uid;
+      allow create: if isRegisteredUser() &&
+        request.resource.data.blocker_id == request.auth.uid &&
+        blockId == request.auth.uid + '_' + request.resource.data.blocked_id &&
+        request.resource.data.created_at == request.time &&
+        isValidUserBlock(request.resource.data);
+      allow update: if false;
+      allow delete: if isRegisteredUser() &&
+        resource.data.blocker_id == request.auth.uid;
     }
 
     // Favorites (strictly registered owner-scoped)
@@ -1305,10 +1370,22 @@ service cloud.firestore {
         isModerator() ||
         (isRegisteredUser() && resource.data.submittedBy == request.auth.uid);
 
-      allow update: if (isAdmin() || isModerator()) &&
-        areImmutableFieldsUnchanged(['submittedBy', 'created_at']) &&
+      // Review by a moderator/admin (approve, reject). Only the review fields may
+      // change and only they are re-checked: re-validating the whole submission
+      // ran past the 1,000-expression budget and denied every approval.
+      allow update: if isModerator() ? (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewed_by', 'reviewed_at', 'admin_notes',
+          'rejection_reason', 'published_place_id', 'updated_at'
+        ]) &&
         request.resource.data.status in ['pending', 'new', 'underReview', 'approved', 'rejected'] &&
-        isValidPlaceSubmission(request.resource.data);
+        isOptionalString(request.resource.data, 'reviewed_by', 254) &&
+        isOptionalTimestamp(request.resource.data, 'reviewed_at') &&
+        isOptionalString(request.resource.data, 'admin_notes', 2000) &&
+        isOptionalString(request.resource.data, 'rejection_reason', 2000) &&
+        isOptionalString(request.resource.data, 'published_place_id', 128) &&
+        isOptionalTimestamp(request.resource.data, 'updated_at')
+      ) : false;
 
       allow delete: if isAdmin();
     }

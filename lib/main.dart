@@ -20,6 +20,7 @@ import 'core/constants/app_constants.dart';
 import 'core/network/connectivity_service.dart';
 import 'core/notifications/push_notification_service.dart';
 import 'core/theme/oneway_theme.dart';
+import 'features/admin/admin_dashboard_page.dart' show AdminDashboardPage;
 import 'flutter_flow/flutter_flow_theme.dart';
 import 'flutter_flow/flutter_flow_util.dart';
 import 'notifications_page/notifications_page_widget.dart';
@@ -329,6 +330,11 @@ class MyAppState extends State<MyApp> {
           _router.pushNamed(NotificationsPageWidget.routeName);
         }
       },
+      onOpenAdminAlerts: () {
+        if (_appStateNotifier.loggedIn) {
+          _router.pushNamed(AdminDashboardPage.routeName);
+        }
+      },
     );
 
     userStream = oneWayEgyptFirebaseUserStream();
@@ -372,6 +378,9 @@ class MyAppState extends State<MyApp> {
             : 'unverified';
 
     await analytics.setUserRole(role);
+    await PushNotificationService.instance.setStaffAlerts(
+      const ['admin', 'superAdmin', 'moderator'].contains(role),
+    );
     await analytics.setVerificationStatus(verificationStatus);
 
     if (mobility.isNotEmpty) {

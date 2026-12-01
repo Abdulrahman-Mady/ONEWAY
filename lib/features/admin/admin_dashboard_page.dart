@@ -9,8 +9,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/core/constants/app_constants.dart';
+import '/features/admin/admin_alerts.dart';
+import '/features/admin/owner_place_merge.dart';
+import '/features/admin/pending_review_badge.dart';
 import '/features/discovery/places_repository.dart';
 import '/features/emergency/emergency_service.dart';
+import '/features/moderation/content_moderation_tab.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/nav/nav.dart';
 import '/pages/home_dashboard/home_dashboard_widget.dart';
@@ -52,7 +56,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -117,6 +121,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               },
             ),
             actions: [
+              AdminAlertsBell(
+                onOpenAlert: (type) => _navigateToTab(
+                  2,
+                  placesSegment: AdminAlerts.placesSegmentFor(type),
+                ),
+              ),
               if (GoRouter.maybeOf(context) != null)
                 TextButton.icon(
                   onPressed: () =>
@@ -212,12 +222,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 text: 'البلاغات',
               ),
               const Tab(
-                icon: Icon(Icons.place_outlined, size: 20),
+                icon: PlacesTabIcon(),
                 text: 'الأماكن',
               ),
               const Tab(
                 icon: Icon(Icons.people_outline, size: 20),
                 text: 'المستخدمين',
+              ),
+              const Tab(
+                icon: ContentReportsTabIcon(),
+                text: 'بلاغات المحتوى',
               ),
             ],
           ),
@@ -235,6 +249,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               onSelectSegment: (v) => setState(() => _placesSegment = v),
             ),
             const _UsersManagementTab(),
+            const ContentModerationTab(),
           ],
         ),
         ),
@@ -404,7 +419,7 @@ class _OverviewTabState extends State<_OverviewTab> {
             const SizedBox(width: 12),
             Expanded(
               child: _StatCard(
-                title: 'الأماكن الموثّقة',
+                title: 'الأماكن المنشورة',
                 icon: Icons.verified_rounded,
                 color: theme.primary,
                 stream: PlacesRecord.collection.limit(100).snapshots(),
@@ -1997,6 +2012,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
 
   static const _adminCategories = <String>[
     'طبي ومستشفيات',
+    'مراكز العلاج الطبيعي',
     'صيدليات',
     'تسوق ومراكز تجارية',
     'مطاعم وكافيهات',
@@ -2605,8 +2621,17 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  // Stored as verification_status 'verified' (visible to users) or
+                  // 'needsUpdate' (hidden draft). Field verification is separate:
+                  // it is the evidence below (PlacesRecord.isGenuinelyVerified).
                   SwitchListTile(
-                    title: const Text('اعتماد المكان كـ (Verified)'),
+                    title: const Text('نشر المكان للمستخدمين'),
+                    subtitle: Text(
+                      verified
+                          ? 'سيظهر للمستخدمين بعلامة «بانتظار فحص ميداني» حتى تكتب إثبات الفحص بالأسفل.'
+                          : 'مسودة مخفية: لن يظهر المكان للمستخدمين.',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                     value: verified,
                     activeTrackColor: Colors.green,
                     onChanged: (v) => setModalState(() => verified = v),
@@ -2616,7 +2641,10 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                     controller: evidenceCtrl,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                      labelText: 'إثبات التوثيق الميداني (لإظهار شارة تم التحقق ✓)',
+                      labelText: 'إثبات الفحص الميداني (اختياري)',
+                      helperText:
+                          'اتركه فارغاً حتى يتم الفحص أو يشترك المكان معنا. عند كتابته تظهر شارة «تم التحقق ميدانياً ✓».',
+                      helperMaxLines: 3,
                       hintText:
                           'مثال: فحص ميداني بواسطة فريق ONEWAY — المنحدر والمصعد يعملان بكفاءة',
                       prefixIcon: Icon(Icons.verified_outlined),
@@ -2829,7 +2857,9 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                           SnackBar(
                             content: Text(isEditing
                                 ? 'تم تحديث بيانات المكان بنجاح!'
-                                : 'تمت إضافة المكان بنجاح إلى التطبيق!'),
+                                : verified
+                                    ? 'تم نشر المكان للمستخدمين!'
+                                    : 'تم حفظ المكان كمسودة مخفية. انشره من «الأماكن المنشورة» عندما يكون جاهزاً.'),
                             backgroundColor: Colors.green,
                           ),
                         );
@@ -2917,8 +2947,8 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
             width: double.infinity,
             child: SegmentedButton<int>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
+              segments: [
+                const ButtonSegment(
                   value: 0,
                   icon: Icon(Icons.location_on_outlined, size: 17),
                   label: FittedBox(
@@ -2928,16 +2958,22 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                 ),
                 ButtonSegment(
                   value: 1,
-                  icon: Icon(Icons.storefront_outlined, size: 17),
-                  label: FittedBox(
+                  icon: PendingCountBadge(
+                    stream: PendingReviewCounts.ownersTab,
+                    child: const Icon(Icons.storefront_outlined, size: 17),
+                  ),
+                  label: const FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text('أصحاب الأماكن', maxLines: 1),
                   ),
                 ),
                 ButtonSegment(
                   value: 2,
-                  icon: Icon(Icons.inbox_outlined, size: 17),
-                  label: FittedBox(
+                  icon: PendingCountBadge(
+                    stream: PendingReviewCounts.placeSubmissions,
+                    child: const Icon(Icons.inbox_outlined, size: 17),
+                  ),
+                  label: const FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text('اقتراحات المجتمع', maxLines: 1),
                   ),
@@ -2952,7 +2988,14 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
         ),
 
         if (_segment == 1)
-          Expanded(child: _buildBusinessApplicationsList(theme))
+          Expanded(
+            child: Column(
+              children: [
+                const FieldAssessmentRequestsSection(),
+                Expanded(child: _buildBusinessApplicationsList(theme)),
+              ],
+            ),
+          )
         else if (_segment == 2)
           Expanded(child: _buildSubmissionsList(theme))
         else
@@ -2991,7 +3034,20 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final place = places[index];
-                  final isVerified = place.verificationStatus == 'verified';
+                  // 'verified' = published (visible to users). Field
+                  // verification is the evidence on top of that.
+                  final isPublished = place.verificationStatus == 'verified';
+                  final isFieldVerified = place.isGenuinelyVerified;
+                  final stateLabel = isFieldVerified
+                      ? 'تم التحقق ميدانياً ✓'
+                      : isPublished
+                          ? 'منشور • بانتظار فحص ميداني'
+                          : 'مخفي • غير منشور للمستخدمين';
+                  final stateColor = isFieldVerified
+                      ? theme.success
+                      : isPublished
+                          ? theme.primary
+                          : theme.warning;
 
                   return Card(
                     child: Padding(
@@ -3003,15 +3059,18 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               CircleAvatar(
-                                backgroundColor: isVerified
+                                backgroundColor: isFieldVerified
                                     ? theme.successContainer
-                                    : theme.warningContainer,
+                                    : isPublished
+                                        ? theme.primary.withValues(alpha: 0.12)
+                                        : theme.warningContainer,
                                 child: Icon(
-                                  isVerified
+                                  isFieldVerified
                                       ? Icons.verified
-                                      : Icons.help_outline,
-                                  color:
-                                      isVerified ? theme.success : theme.warning,
+                                      : isPublished
+                                          ? Icons.public
+                                          : Icons.visibility_off_outlined,
+                                  color: stateColor,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -3033,6 +3092,14 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                                         color: theme.secondaryText,
                                       ),
                                     ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      stateLabel,
+                                      style: theme.bodySmall.copyWith(
+                                        color: stateColor,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -3043,25 +3110,38 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              if (!isVerified)
+                              if (!isPublished)
                                 OutlinedButton.icon(
-                                  icon: Icon(Icons.check_circle_outline,
+                                  icon: Icon(Icons.public,
                                       size: 18, color: theme.success),
-                                  label: Text('اعتماد',
+                                  label: Text('نشر للمستخدمين',
                                       style: TextStyle(color: theme.success)),
-                                  onPressed: () {
-                                    place.reference.update({
-                                      'verification_status': 'verified',
-                                      'verified_by': currentUserEmail,
-                                      'last_verified_at':
-                                          FieldValue.serverTimestamp(),
-                                    });
-                                    PlacesRepository.instance.invalidateCache();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
+                                  onPressed: () async {
+                                    final messenger =
+                                        ScaffoldMessenger.of(context);
+                                    try {
+                                      await place.reference.update({
+                                        'verification_status': 'verified',
+                                        'verified_by': currentUserEmail,
+                                        'last_verified_at':
+                                            FieldValue.serverTimestamp(),
+                                      });
+                                      PlacesRepository.instance
+                                          .invalidateCache();
+                                      messenger.showSnackBar(
+                                        SnackBar(
                                           content: Text(
-                                              'تم اعتماد مكان (${place.name}) بنجاح!')),
-                                    );
+                                              'تم نشر (${place.name}) للمستخدمين بعلامة «بانتظار فحص ميداني».'),
+                                          backgroundColor: Colors.green,
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                            content:
+                                                Text('تعذر نشر المكان: $e')),
+                                      );
+                                    }
                                   },
                                 ),
                               OutlinedButton.icon(
@@ -3125,41 +3205,45 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
           ((raw['claimed_existing_place_id'] as String?) ?? '').trim();
       final existingBranchIds = List<String>.from(biz.branchPlaceIds);
 
-      // Build canonical place payload from the Place Owner's submitted data
+      // The place this approval updates: the business's already linked place,
+      // else the listed place the owner claimed. Read it first so the owner's
+      // empty fields never erase what the place already shows.
+      final mergeTargetId = existingBranchIds.isNotEmpty
+          ? existingBranchIds.first
+          : claimedPlaceId;
+      Map<String, dynamic>? existingPlace;
+      if (mergeTargetId.isNotEmpty) {
+        final snap = await PlacesRecord.collection.doc(mergeTargetId).get();
+        if (snap.exists) existingPlace = snap.data();
+      }
+
       final loc = biz.location;
       final placePayload = <String, dynamic>{
-        'name': biz.businessName,
-        'category': biz.category.isNotEmpty ? biz.category : 'مرافق عامة',
-        'description': biz.description,
-        'address': biz.address,
-        'governorate': biz.governorate.isNotEmpty ? biz.governorate : 'القاهرة',
-        'city': biz.city.isNotEmpty ? biz.city : 'القاهرة',
-        'phone_number': biz.phoneNumber,
-        'opening_hours': biz.openingHours,
-        'website': (raw['website'] as String?) ?? '',
-        if (biz.photoUrl.isNotEmpty) 'photo_url': biz.photoUrl,
-        if (((raw['entrance_photo_url'] as String?) ?? '').isNotEmpty)
-          'entrance_photo_url': raw['entrance_photo_url'],
-        if (((raw['elevator_photo_url'] as String?) ?? '').isNotEmpty)
-          'elevator_photo_url': raw['elevator_photo_url'],
-        if (((raw['restroom_photo_url'] as String?) ?? '').isNotEmpty)
-          'restroom_photo_url': raw['restroom_photo_url'],
-        if (loc != null) ...{
-          'location': GeoPoint(loc.latitude, loc.longitude),
-          'geo': PlacesRepository.buildGeoField(loc.latitude, loc.longitude),
-        },
-        if (raw['accessibility_features'] is Map)
-          'accessibility_features': raw['accessibility_features']
-        else
-          'accessibility_features': {
-            'wheelchairEntrance': true,
-            'ramp': true,
-            'suitableElevator': false,
-            'accessibleRestroom': false,
-            'accessibleParking': false,
-          },
-        if (raw['amenities'] is List)
-          'amenities': List<String>.from(raw['amenities'] as List),
+        ...ownerPlaceFields(
+          OwnerPlaceInput(
+            name: biz.businessName,
+            category: biz.category,
+            description: biz.description,
+            address: biz.address,
+            governorate: biz.governorate,
+            city: biz.city,
+            phone: biz.phoneNumber,
+            openingHours: biz.openingHours,
+            website: (raw['website'] as String?) ?? '',
+            photoUrl: biz.photoUrl,
+            entrancePhotoUrl: (raw['entrance_photo_url'] as String?) ?? '',
+            elevatorPhotoUrl: (raw['elevator_photo_url'] as String?) ?? '',
+            restroomPhotoUrl: (raw['restroom_photo_url'] as String?) ?? '',
+            location: loc == null ? null : GeoPoint(loc.latitude, loc.longitude),
+            accessibilityFeatures: raw['accessibility_features'] is Map
+                ? Map<String, dynamic>.from(raw['accessibility_features'] as Map)
+                : null,
+            amenities: raw['amenities'] is List
+                ? (raw['amenities'] as List).whereType<String>().toList()
+                : const [],
+          ),
+          existing: existingPlace,
+        ),
         'business_id': biz.reference.id,
         'data_source': 'business_owner',
         'verification_status': 'verified',
@@ -3169,20 +3253,15 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
       };
 
       String linkedPlaceId = '';
-      if (existingBranchIds.isNotEmpty) {
-        linkedPlaceId = existingBranchIds.first;
-        await PlacesRecord.collection.doc(linkedPlaceId).set(
-              placePayload,
-              SetOptions(merge: true),
-            );
-      } else if (claimedPlaceId.isNotEmpty) {
-        // Owner claimed an existing community-suggested place -> merge & link without duplicating!
-        linkedPlaceId = claimedPlaceId;
+      if (existingPlace != null) {
+        // Claimed or already linked place -> update it in place, no duplicate.
+        linkedPlaceId = mergeTargetId;
         await PlacesRecord.collection.doc(linkedPlaceId).set(
               placePayload,
               SetOptions(merge: true),
             );
       } else {
+        // New place (or the claimed one was deleted meanwhile).
         placePayload['photos'] = <String>[];
         placePayload['created_at'] = FieldValue.serverTimestamp();
         final created = await PlacesRecord.collection.add(placePayload);
@@ -3202,8 +3281,15 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
 
       if (biz.ownerId.isNotEmpty) {
         try {
-          await UsersRecord.collection.doc(biz.ownerId).update({
-            'role': 'businessOwner',
+          final ownerRef = UsersRecord.collection.doc(biz.ownerId);
+          final ownerRole =
+              (await ownerRef.get()).data()?['role'] as String? ?? 'user';
+          // Never demote staff: an admin/moderator who also owns a place keeps
+          // their role (the business stays linked through ownerId).
+          final isStaff =
+              const ['admin', 'superAdmin', 'moderator'].contains(ownerRole);
+          await ownerRef.update({
+            if (!isStaff) 'role': 'businessOwner',
             'business_application_status': 'active',
             'has_uploaded_place': true,
             'updated_time': FieldValue.serverTimestamp(),
@@ -3342,6 +3428,9 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
   Future<void> _confirmDeleteBusiness(BusinessesRecord biz) async {
     final hasLinked = biz.branchPlaceIds.isNotEmpty;
     bool alsoDeleteLinkedPlaces = false;
+    // The owner is told by default; untick for spam or duplicate requests.
+    bool notifyOwner = biz.ownerId.isNotEmpty;
+    final reasonCtrl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -3369,6 +3458,33 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                       style: TextStyle(fontSize: 13),
                     ),
                   ),
+                ],
+                if (biz.ownerId.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: notifyOwner,
+                    onChanged: (v) =>
+                        setDialogState(() => notifyOwner = v ?? false),
+                    title: const Text(
+                      'إبلاغ صاحب الطلب بإلغاء طلبه',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    subtitle: const Text(
+                      'ألغِ التحديد فقط للطلبات المزعجة أو المكررة. للطلب الحقيقي الناقص استخدم «رفض» ليعدّله ويعيد إرساله.',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                  if (notifyOwner)
+                    TextField(
+                      controller: reasonCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'سبب الإلغاء (اختياري، يظهر لصاحب الطلب)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
                 ],
               ],
             ),
@@ -3404,14 +3520,32 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
         try {
           await UsersRecord.collection.doc(biz.ownerId).update({
             'business_application_status': 'none',
+            'has_uploaded_place': false,
             'updated_time': FieldValue.serverTimestamp(),
           });
         } catch (_) {}
+        if (notifyOwner) {
+          final reason = reasonCtrl.text.trim();
+          try {
+            await FirebaseFirestore.instance.collection('notifications').add({
+              'userId': biz.ownerId,
+              'title': 'تم إلغاء طلب تسجيل مكانك',
+              'body': reason.isNotEmpty
+                  ? 'تم إلغاء طلب تسجيل «${biz.businessName}». السبب: $reason'
+                  : 'تم إلغاء طلب تسجيل «${biz.businessName}». يمكنك تسجيل مكانك من جديد في أي وقت.',
+              'type': 'business_rejected',
+              'is_read': false,
+              'created_at': FieldValue.serverTimestamp(),
+            });
+          } catch (_) {}
+        }
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('تم حذف طلب «${biz.businessName}» بنجاح ✓'),
+            content: Text(notifyOwner
+                ? 'تم حذف طلب «${biz.businessName}» وإبلاغ صاحبه ✓'
+                : 'تم حذف طلب «${biz.businessName}» ✓'),
           ),
         );
       }

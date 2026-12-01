@@ -444,19 +444,49 @@ class _BusinessAdminDashboardWidgetState
   ) async {
     final uid = currentUserUid;
     if (uid.isEmpty) return;
+    // A field audit needs a registered place (the button is hidden without
+    // one; this also covers a request removed while the screen was open).
+    if (business == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(S.t(
+            context,
+            'سجّل مكانك أولاً، الفحص الميداني يكون لمكان مسجّل.',
+            'Register your place first: field audits are for registered places.',
+          )),
+        ),
+      );
+      return;
+    }
 
     try {
       await FirebaseFirestore.instance
           .collection('field_assessment_requests')
           .add({
         'owner_id': uid,
-        'business_id': business?.reference.id ?? '',
-        'business_name': business?.businessName ?? currentUserDisplayName,
+        'business_id': business.reference.id,
+        'business_name': business.businessName,
         'status': 'pending',
         'readiness_percent': assessment.readinessPercent,
         'self_assessment': assessment.toFirestoreMap(),
         'created_at': FieldValue.serverTimestamp(),
       });
+
+      // Tell the admins (shown in the dashboard's alerts inbox).
+      try {
+        await FirebaseFirestore.instance.collection('admin_notifications').add({
+          'type': 'field_assessment_request',
+          'business_id': business.reference.id,
+          'business_name': business.businessName,
+          'title': 'طلب فحص ميداني جديد',
+          'body':
+              'طلب صاحب «${business.businessName}» زيارة فحص ميداني (جاهزية ${assessment.readinessPercent}%).',
+          'is_read': false,
+          'created_at': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        debugPrint('Field audit admin alert skipped: $e');
+      }
 
       await FirebaseFirestore.instance.collection('notifications').add({
         'userId': uid,

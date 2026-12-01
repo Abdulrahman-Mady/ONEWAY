@@ -9,6 +9,8 @@ import '/components/button/button_widget.dart';
 import '/core/analytics/analytics_service.dart';
 import '/core/notifications/push_notification_service.dart';
 import '/features/legal/legal_pages.dart';
+import '/features/moderation/moderation_service.dart';
+import '/features/moderation/report_content_sheet.dart';
 import '/features/onboarding/home_spotlight_tour.dart';
 import '/features/onboarding/onboarding_flow.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -307,6 +309,11 @@ class _SettingsPageWidgetState extends State<SettingsPageWidget> {
 
         final uid = user.uid;
         final db = FirebaseFirestore.instance;
+
+        // Own blocks and reports (best effort; never blocks the deletion).
+        try {
+          await ModerationService.instance.deleteUserModerationData(uid);
+        } catch (_) {}
 
         for (final col in ['favorites', 'notifications', 'emergencyContacts']) {
           final snap = await db
@@ -750,6 +757,20 @@ class _SettingsPageWidgetState extends State<SettingsPageWidget> {
                       onTap: () => context.pushNamed(TermsOfUsePage.routeName),
                       theme: theme,
                     ),
+                    if (isRegisteredUser) ...[
+                      Divider(height: 1, color: theme.divider, indent: 16, endIndent: 16),
+                      _SettingsNavRow(
+                        label: S.t(context, 'المستخدمون المحظورون', 'Blocked users'),
+                        icon: Icons.block_rounded,
+                        iconColor: theme.error,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const BlockedUsersPage(),
+                          ),
+                        ),
+                        theme: theme,
+                      ),
+                    ],
                     Divider(height: 1, color: theme.divider, indent: 16, endIndent: 16),
                     _SettingsNavRow(
                       label: S.t(context, 'حول التطبيق', 'About ONEWAY'),

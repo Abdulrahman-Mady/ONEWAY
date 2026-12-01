@@ -1,7 +1,6 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/places_record.dart';
-import '/features/accessibility/accessibility_score.dart';
-import '/features/discovery/discovery_pages.dart' show PlaceDetailPage;
+import '/features/discovery/nearby_place_card.dart';
 import '/features/discovery/places_repository.dart';
 import '/features/guide/egypt_guide_page.dart' show EgyptGuidePage;
 import '/features/legal/legal_pages.dart' show SuggestPlacePage;
@@ -14,7 +13,7 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import '/l10n/app_strings.dart';
 import '/widgets/responsive_layout.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'home_dashboard_model.dart';
 export 'home_dashboard_model.dart';
@@ -77,7 +76,7 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
     _animationController.forward();
     HomeTourController.instance.replayNonce.addListener(_onReplayTourRequested);
     _checkVerificationStatus();
-    _nearbyPlacesFuture = PlacesRepository.instance.getVerifiedPlaces(limit: 10);
+    _nearbyPlacesFuture = _loadNearbyPlaces();
   }
 
   void _onReplayTourRequested() {
@@ -168,6 +167,42 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
       ];
 
   late Future<List<PlacesRecord>> _nearbyPlacesFuture;
+
+  /// The user's last known position, only when location access was already
+  /// granted (the home screen never asks for it).
+  Position? _userPosition;
+
+  Future<List<PlacesRecord>> _loadNearbyPlaces() async {
+    final places = await PlacesRepository.instance.getVerifiedPlaces(limit: 10);
+    final position = await _knownPosition();
+    if (position == null) return places;
+    if (mounted) _userPosition = position;
+    double distanceOf(PlacesRecord p) => p.location == null
+        ? double.infinity
+        : PlacesRepository.haversineKm(position.latitude, position.longitude,
+            p.location!.latitude, p.location!.longitude);
+    return [...places]
+      ..sort((a, b) => distanceOf(a).compareTo(distanceOf(b)));
+  }
+
+  Future<Position?> _knownPosition() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        return null;
+      }
+      return await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 4),
+            ),
+          );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _checkVerificationStatus() async {
     try {
@@ -644,6 +679,15 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
               ),
               const SizedBox(width: 12),
               CategoryChipWidget(
+                icon: const Icon(Icons.accessibility_new_rounded),
+                label: S.t(context, 'علاج طبيعي', 'Physiotherapy'),
+                onTap: () => context.pushNamed(
+                  SearchFiltersWidget.routeName,
+                  queryParameters: {'category': 'علاج طبيعي'},
+                ),
+              ),
+              const SizedBox(width: 12),
+              CategoryChipWidget(
                 icon: const Icon(Icons.shopping_bag_rounded),
                 label: S.t(context, 'تسوق', 'Malls'),
                 onTap: () => context.pushNamed(
@@ -768,8 +812,23 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
                 physics: const BouncingScrollPhysics(),
                 itemCount: places.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 16),
-                itemBuilder: (context, i) =>
-                    _NearbyPlaceCard(place: places[i], theme: theme),
+                itemBuilder: (context, i) {
+                  final place = places[i];
+                  final position = _userPosition;
+                  final distance = position == null || place.location == null
+                      ? null
+                      : PlacesRepository.haversineKm(
+                          position.latitude,
+                          position.longitude,
+                          place.location!.latitude,
+                          place.location!.longitude,
+                        );
+                  return NearbyPlaceCard(
+                    place: place,
+                    theme: theme,
+                    distanceKm: distance,
+                  );
+                },
               );
             },
           ),
@@ -1403,170 +1462,3 @@ class _NearbyHint extends StatelessWidget {
 }
 
 /// Real nearby-place card backed by a verified PlacesRecord.
-class _NearbyPlaceCard extends StatelessWidget {
-  const _NearbyPlaceCard({required this.place, required this.theme});
-
-  final PlacesRecord place;
-  final FlutterFlowTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    final features = place.accessibilityFeatures;
-    final subtitleParts = <String>[
-      if (place.category.isNotEmpty) place.category,
-      if (place.city.isNotEmpty) place.city else if (place.governorate.isNotEmpty) place.governorate,
-    ];
-    final photoUrl = place.photoUrl;
-    final fallbackAsset = _fallbackPlacePhoto(place.category);
-    return Material(
-      color: theme.surface,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => PlaceDetailPage(place: place)),
-        ),
-        child: Container(
-          width: 220,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: theme.outlineVariant),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: 92,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    photoUrl.isNotEmpty
-                        ? CachedNetworkImage(
-                            imageUrl: photoUrl,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, _, _) => Image.asset(
-                              fallbackAsset,
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : Image.asset(
-                            fallbackAsset,
-                            fit: BoxFit.cover,
-                          ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: CompatibilityBadge(
-                        compact: true,
-                        result: AccessibilityScorer.evaluatePlace(
-                          place,
-                          mobilityType: currentUserDocument
-                              ?.snapshotData['mobility_type'] as String?,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              place.name.isEmpty ? 'مكان بدون اسم' : place.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.titleSmall.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: theme.primaryText,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            if (subtitleParts.isNotEmpty)
-                              Text(
-                                subtitleParts.join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.bodySmall.copyWith(
-                                  fontSize: 12,
-                                  color: theme.secondaryText,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          if (features.hasRamp() && features.ramp)
-                            _MiniFeatureChip(label: 'منحدر', theme: theme),
-                          if (features.hasAccessibleRestroom() &&
-                              features.accessibleRestroom)
-                            _MiniFeatureChip(label: 'حمام مجهز', theme: theme),
-                          if (features.hasSuitableElevator() &&
-                              features.suitableElevator)
-                            _MiniFeatureChip(label: 'مصعد', theme: theme),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Category-matched local photo used when a place has no photo URL.
-String _fallbackPlacePhoto(String category) {
-  final c = category.toLowerCase();
-  if (c.contains('مول') || c.contains('تسوق') || c.contains('mall') || c.contains('shop')) {
-    return 'assets/images/place_mall.jpg';
-  }
-  if (c.contains('مترو') || c.contains('محطة') || c.contains('مواصلات') ||
-      c.contains('metro') || c.contains('transport')) {
-    return 'assets/images/place_metro.jpg';
-  }
-  if (c.contains('متحف') || c.contains('ثقاف') || c.contains('museum') || c.contains('culture')) {
-    return 'assets/images/place_museum.jpg';
-  }
-  return 'assets/images/hero_pyramids.jpg';
-}
-
-class _MiniFeatureChip extends StatelessWidget {
-  const _MiniFeatureChip({required this.label, required this.theme});
-
-  final String label;
-  final FlutterFlowTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: theme.tertiaryLight,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: theme.bodySmall.copyWith(fontSize: 11, color: theme.secondaryDark),
-      ),
-    );
-  }
-}

@@ -15,7 +15,7 @@ export 'emergency_s_o_s_model.dart';
 
 /// Fully functional emergency page: SOS alert, official Egyptian emergency
 /// numbers, the user's real emergency contacts (Firestore-backed CRUD),
-/// nearby-hospitals search, first-aid tips and location sharing.
+/// nearby-hospitals search and location sharing.
 class EmergencySOSWidget extends StatefulWidget {
   const EmergencySOSWidget({super.key});
 
@@ -136,78 +136,6 @@ class _EmergencySOSWidgetState extends State<EmergencySOSWidget> {
     } catch (_) {
       _showMessage('تعذر فتح خرائط جوجل.', isError: true);
     }
-  }
-
-  void _showFirstAid() {
-    final theme = FlutterFlowTheme.of(context);
-    const tips = [
-      'حافظ على هدوءك وثبّت الكرسي المتحرك بفرامله قبل أي حركة.',
-      'عند السقوط من الكرسي: لا تنهض بسرعة، افحص نفسك أولاً واطلب المساعدة.',
-      'عند نزيف: اضغط مباشرة على الجرح بقماش نظيف وارفع العضو المصاب.',
-      'عند الإغماء: استلقِ على سطح مستوٍ وارفع القدمين قليلاً.',
-      'لقرح الفراش: غيّر وضعية الجلوس كل 15-30 دقيقة وافحص الجلد يومياً.',
-      'في الحريق: ابتعد عن الدخان منخفضاً واطلب المطافي على 180 فوراً.',
-      'احتفظ بأدويتك الأساسية وبطاقة بياناتك الطبية معك دائماً.',
-    ];
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.medical_services_rounded,
-                        color: theme.error, size: 26),
-                    const SizedBox(width: 10),
-                    Text(
-                      'الإسعافات الأولية',
-                      style: theme.titleLarge.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: theme.primaryText,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                ...tips.map(
-                  (tip) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.check_circle_outline,
-                            color: theme.primary, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            tip,
-                            style: theme.bodyMedium.copyWith(
-                              fontSize: 14,
-                              color: theme.primaryText,
-                              height: 1.6,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _deleteContact(EmergencyContactsRecord contact) async {
@@ -568,18 +496,6 @@ class _EmergencySOSWidgetState extends State<EmergencySOSWidget> {
                       subtitle:
                           'يفتح خرائط جوجل لعرض المستشفيات القريبة من موقعك.',
                       onTap: _openNearbyHospitals,
-                      theme: theme,
-                    ),
-                    const SizedBox(height: 12),
-
-                    // First Aid Info
-                    _ActionTile(
-                      icon: Icons.medical_services_rounded,
-                      color: theme.error,
-                      title: 'تعليمات الإسعافات الأولية',
-                      subtitle:
-                          'دليل سريع للتعامل مع حالات الطوارئ الشائعة لمستخدمي الكراسي المتحركة.',
-                      onTap: _showFirstAid,
                       theme: theme,
                     ),
                     const SizedBox(height: 24),

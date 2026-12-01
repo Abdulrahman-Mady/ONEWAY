@@ -42,6 +42,7 @@ class _BusinessRegistrationStep1WidgetState extends State<BusinessRegistrationSt
   static const List<String> _categories = [
     'مطاعم وكافيهات',
     'طبي ومستشفيات',
+    'مراكز العلاج الطبيعي',
     'تسوق ومراكز تجارية',
     'فنادق وسياحة',
     'تعليم وجامعات',
