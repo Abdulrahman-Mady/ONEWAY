@@ -819,6 +819,15 @@ exports.deleteMyAccount = functions.https.onCall(async (_data, context) => {
       await batch.commit();
     }
   }
+  // The user's own block list and the reports they filed.
+  for (const [col, field] of [["userBlocks", "blocker_id"], ["contentReports", "reporter_id"]]) {
+    const snap = await db.collection(col).where(field, "==", uid).get();
+    if (!snap.empty) {
+      const batch = db.batch();
+      snap.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+  }
   await db.collection("users").doc(uid).delete().catch(() => {});
   await admin.auth().deleteUser(uid);
   await writeAuditLog({

@@ -1,0 +1,538 @@
+[
+  {
+    "name": "مستشفى السلام الدولي – المعادي",
+    "category": "طبي ومستشفيات",
+    "governorate": "القاهرة",
+    "city": "المعادي",
+    "address": "كورنيش النيل، المعادي",
+    "phone": "",
+    "hours": "24 ساعة طوال أيام الأسبوع",
+    "website": "https://assalammaadi.alameda-hc.com/",
+    "description": "مستشفى خاص كبير على كورنيش المعادي به قسم طوارئ يعمل على مدار الساعة. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.984838,
+    "lng": 31.230606,
+    "sources": [
+      "https://www.openstreetmap.org/way/769964776"
+    ]
+  },
+  {
+    "name": "مستشفى دار الفؤاد – 6 أكتوبر",
+    "category": "طبي ومستشفيات",
+    "governorate": "الجيزة",
+    "city": "مدينة 6 أكتوبر",
+    "address": "محور 26 يوليو، مدينة 6 أكتوبر",
+    "phone": "16370",
+    "hours": "24 ساعة طوال أيام الأسبوع",
+    "website": "https://daralfouad.org",
+    "description": "مستشفى خاص كبير به قسم طوارئ يعمل على مدار الساعة. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.997492,
+    "lng": 30.967631,
+    "sources": [
+      "https://www.openstreetmap.org/way/94592273"
+    ]
+  },
+  {
+    "name": "المستشفى القبطي",
+    "category": "طبي ومستشفيات",
+    "governorate": "القاهرة",
+    "city": "رمسيس",
+    "address": "شارع رمسيس، القاهرة",
+    "phone": "",
+    "hours": "",
+    "website": "",
+    "description": "مستشفى عام تاريخي في شارع رمسيس. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 30.063198,
+    "lng": 31.252629,
+    "sources": [
+      "https://www.openstreetmap.org/way/774871347"
+    ]
+  },
+  {
+    "name": "مول مصر (Mall of Egypt)",
+    "category": "تسوق ومراكز تجارية",
+    "governorate": "الجيزة",
+    "city": "مدينة 6 أكتوبر",
+    "address": "طريق الواحات، مدينة 6 أكتوبر",
+    "phone": "0236120084",
+    "hours": "",
+    "website": "https://www.mallofegypt.com/",
+    "description": "مول كبير يضم محلات ومطاعم وسينما وسكي إيجبت. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). تفاصيل دورات المياه والمواقف المخصصة غير مؤكدة بعد. لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.9721,
+    "lng": 31.017725,
+    "sources": [
+      "https://www.openstreetmap.org/way/83811548"
+    ]
+  },
+  {
+    "name": "مول العرب (Mall of Arabia)",
+    "category": "تسوق ومراكز تجارية",
+    "governorate": "الجيزة",
+    "city": "مدينة 6 أكتوبر",
+    "address": "محور 26 يوليو، مدينة 6 أكتوبر",
+    "phone": "0238210500",
+    "hours": "",
+    "website": "https://www.mallofarabia.com.eg",
+    "description": "مول كبير في مدينة 6 أكتوبر. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). وتذكر أدلة سياحية توفر كراسي متحركة للاستعارة. لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 30.006768,
+    "lng": 30.974556,
+    "sources": [
+      "https://www.openstreetmap.org/relation/13478008",
+      "https://www.aaa.com/tripcanvas/attraction/mall-of-arabia-VA101545"
+    ]
+  },
+  {
+    "name": "جنينة مول",
+    "category": "تسوق ومراكز تجارية",
+    "governorate": "القاهرة",
+    "city": "مدينة نصر",
+    "address": "3 شارع البطراوي، مدينة نصر",
+    "phone": "",
+    "hours": "",
+    "website": "",
+    "description": "مول في قلب مدينة نصر. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 30.060928,
+    "lng": 31.332138,
+    "sources": [
+      "https://www.openstreetmap.org/relation/16662469"
+    ]
+  },
+  {
+    "name": "محطة مترو العتبة",
+    "category": "مواصلات ونقل",
+    "governorate": "القاهرة",
+    "city": "وسط البلد",
+    "address": "ميدان العتبة، وسط البلد",
+    "phone": "",
+    "hours": "",
+    "website": "",
+    "description": "محطة مترو تبادلية بين الخطين الثاني والثالث، وتوجد مصاعد في كثير من محطات الخط الثالث. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). تنبيه: يذكر مسافرون أن الفجوة بين الرصيف والقطار قد تصعّب الصعود بالكرسي المتحرك. لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 30.05243,
+    "lng": 31.246899,
+    "sources": [
+      "https://www.openstreetmap.org/node/5194348149",
+      "https://wheelchairtravel.org/cairo-public-transportation/"
+    ]
+  },
+  {
+    "name": "محطة مترو العباسية",
+    "category": "مواصلات ونقل",
+    "governorate": "القاهرة",
+    "city": "العباسية",
+    "address": "ميدان العباسية، القاهرة",
+    "phone": "",
+    "hours": "",
+    "website": "",
+    "description": "محطة على الخط الثالث لمترو الأنفاق، وتوجد مصاعد في كثير من محطات هذا الخط. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). تنبيه: يذكر مسافرون أن الفجوة بين الرصيف والقطار قد تصعّب الصعود بالكرسي المتحرك. لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 30.072786,
+    "lng": 31.284089,
+    "sources": [
+      "https://www.openstreetmap.org/node/5194348142",
+      "https://wheelchairtravel.org/cairo-public-transportation/"
+    ]
+  },
+  {
+    "name": "المتحف المصري الكبير",
+    "category": "فنادق وسياحة",
+    "governorate": "الجيزة",
+    "city": "الهرم",
+    "address": "ميدان الرماية، طريق القاهرة الإسكندرية الصحراوي، الجيزة",
+    "phone": "",
+    "hours": "",
+    "website": "https://www.visit-gem.com",
+    "description": "أكبر متحف أثري في العالم بجوار أهرامات الجيزة. حسب تقارير منشورة: منحدرات ومصاعد بإرشاد صوتي وممرات واسعة، ومصاعد وممرات متحركة بجانب الدرج العظيم، ودورات مياه مجهزة ومواقف مخصصة، وكراسي متحركة مجانية بعدد محدود، والدخول مجاني لذوي الإعاقة بإثبات. لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": true,
+      "elevator": true,
+      "restroom": true,
+      "parking": true
+    },
+    "amenities": [
+      "مدخل بدون درجات",
+      "منحدر قياسي",
+      "مصعد واسع",
+      "حمام مجهز",
+      "ممرات واسعة",
+      "موقف قريب"
+    ],
+    "lat": 29.994571,
+    "lng": 31.119235,
+    "sources": [
+      "https://www.egypttoday.com/Article/4/143289/The-Grand-Egyptian-Museum-A-Model-of-Inclusion-for-People",
+      "https://www.myegypttravel.com/faqs/is-the-grand-egyptian-museum-wheelchair-accessible-and-are-there-additional-services-for-visitors-with-disabilities"
+    ]
+  },
+  {
+    "name": "المتحف القومي للحضارة المصرية",
+    "category": "فنادق وسياحة",
+    "governorate": "القاهرة",
+    "city": "الفسطاط",
+    "address": "شارع عين الصيرة، الفسطاط، مصر القديمة",
+    "phone": "",
+    "hours": "",
+    "website": "https://nmec.gov.eg/",
+    "description": "متحف يضم قاعة المومياوات الملكية. حسب أدلة سياحية منشورة: منحدرات ومصاعد بين الطوابق ودورات مياه مجهزة ومواقف مخصصة وكراسي متحركة مجانية. لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": true,
+      "elevator": true,
+      "restroom": true,
+      "parking": true
+    },
+    "amenities": [
+      "مدخل بدون درجات",
+      "منحدر قياسي",
+      "مصعد واسع",
+      "حمام مجهز",
+      "موقف قريب"
+    ],
+    "lat": 30.007613,
+    "lng": 31.248963,
+    "sources": [
+      "https://www.wikiwand.com/en/articles/National_Museum_of_Egyptian_Civilization",
+      "https://curbfreewithcorylee.com/2023/09/25/wheelchair-accessible-cairo-egypt/"
+    ]
+  },
+  {
+    "name": "المتحف القبطي",
+    "category": "فنادق وسياحة",
+    "governorate": "القاهرة",
+    "city": "مصر القديمة",
+    "address": "مجمع الأديان، مار جرجس، مصر القديمة",
+    "phone": "",
+    "hours": "",
+    "website": "http://www.coptic-cairo.com/museum/museum.html",
+    "description": "متحف يضم أكبر مجموعة من الآثار القبطية في العالم داخل مجمع الأديان. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 30.005768,
+    "lng": 31.23036,
+    "sources": [
+      "https://www.openstreetmap.org/way/215304755"
+    ]
+  },
+  {
+    "name": "جامعة مصر للعلوم والتكنولوجيا (MUST)",
+    "category": "تعليم وجامعات",
+    "governorate": "الجيزة",
+    "city": "مدينة 6 أكتوبر",
+    "address": "9 محور 26 يوليو، مدينة 6 أكتوبر",
+    "phone": "0238354686",
+    "hours": "السبت إلى الخميس 8 ص - 9 م",
+    "website": "https://www.must.edu.eg/",
+    "description": "جامعة خاصة كبيرة على محور 26 يوليو. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.99545,
+    "lng": 30.965579,
+    "sources": [
+      "https://www.openstreetmap.org/way/94592281"
+    ]
+  },
+  {
+    "name": "الأكاديمية العربية للعلوم والتكنولوجيا – القرية الذكية",
+    "category": "تعليم وجامعات",
+    "governorate": "الجيزة",
+    "city": "القرية الذكية",
+    "address": "القرية الذكية، طريق القاهرة الإسكندرية الصحراوي",
+    "phone": "",
+    "hours": "",
+    "website": "https://aast.edu/",
+    "description": "حرم الأكاديمية العربية بالقرية الذكية. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة مع دورات مياه مهيأة (wheelchair=yes, toilets:wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": true,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات",
+      "حمام مجهز"
+    ],
+    "lat": 30.081612,
+    "lng": 31.017946,
+    "sources": [
+      "https://www.openstreetmap.org/node/11750376869"
+    ]
+  },
+  {
+    "name": "ماكدونالدز – المعادي",
+    "category": "مطاعم وكافيهات",
+    "governorate": "القاهرة",
+    "city": "المعادي",
+    "address": "2 شارع 85، السرايات الغربية، المعادي",
+    "phone": "",
+    "hours": "السبت إلى الأربعاء 7 ص - 12 م، الخميس والجمعة 7 ص - 1 ص",
+    "website": "",
+    "description": "مطعم وجبات سريعة في المعادي. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.954476,
+    "lng": 31.262756,
+    "sources": [
+      "https://www.openstreetmap.org/way/303931782"
+    ]
+  },
+  {
+    "name": "كنتاكي – الهرم",
+    "category": "مطاعم وكافيهات",
+    "governorate": "الجيزة",
+    "city": "الهرم",
+    "address": "منطقة الهرم، الجيزة",
+    "phone": "19019",
+    "hours": "يومياً 11 ص - 3 ص",
+    "website": "https://egypt.kfc.me/ar/home",
+    "description": "مطعم وجبات سريعة في منطقة الهرم. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.992005,
+    "lng": 31.14137,
+    "sources": [
+      "https://www.openstreetmap.org/node/6568626185"
+    ]
+  },
+  {
+    "name": "سيلانترو – الدقي",
+    "category": "مطاعم وكافيهات",
+    "governorate": "الجيزة",
+    "city": "الدقي",
+    "address": "الدقي، الجيزة",
+    "phone": "",
+    "hours": "",
+    "website": "",
+    "description": "كافيه في الدقي. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات",
+      "واي فاي"
+    ],
+    "lat": 30.0386,
+    "lng": 31.20234,
+    "sources": [
+      "https://www.openstreetmap.org/#map=19/30.0386/31.20234 (Cilantro, Dokki)"
+    ]
+  },
+  {
+    "name": "البنك الأهلي المصري – فرع المعادي",
+    "category": "بنوك ومصارف",
+    "governorate": "القاهرة",
+    "city": "المعادي",
+    "address": "شارع 10، المعادي",
+    "phone": "19623",
+    "hours": "الأحد إلى الخميس 8:30 ص - 3 م",
+    "website": "https://www.nbe.com.eg",
+    "description": "فرع البنك الأهلي المصري في المعادي. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.96153,
+    "lng": 31.2587,
+    "sources": [
+      "https://www.openstreetmap.org/#map=19/29.96153/31.2587 (NBE Maadi)"
+    ]
+  },
+  {
+    "name": "البنك التجاري الدولي CIB – فرع المعادي",
+    "category": "بنوك ومصارف",
+    "governorate": "القاهرة",
+    "city": "المعادي",
+    "address": "شارع 9، المعادي",
+    "phone": "19666",
+    "hours": "الأحد إلى الخميس 9 ص - 5 م",
+    "website": "https://cibeg.com/",
+    "description": "فرع البنك التجاري الدولي في المعادي. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.95646,
+    "lng": 31.26117,
+    "sources": [
+      "https://www.openstreetmap.org/#map=19/29.95646/31.26117 (CIB Maadi)"
+    ]
+  },
+  {
+    "name": "مكتب توثيق الشهر العقاري – فرع الرحاب",
+    "category": "مكاتب حكومية",
+    "governorate": "القاهرة",
+    "city": "الرحاب",
+    "address": "6 شارع الرحاب، مجموعة 57، الرحاب، القاهرة الجديدة",
+    "phone": "",
+    "hours": "السبت إلى الخميس 9 ص - 8:30 م",
+    "website": "",
+    "description": "مكتب توثيق حكومي في مدينة الرحاب. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 30.065477,
+    "lng": 31.488754,
+    "sources": [
+      "https://www.openstreetmap.org/way/1463710119"
+    ]
+  },
+  {
+    "name": "مكتب بريد مينا جاردن سيتي",
+    "category": "مرافق عامة",
+    "governorate": "الجيزة",
+    "city": "مدينة 6 أكتوبر",
+    "address": "مينا جاردن سيتي، مدينة 6 أكتوبر",
+    "phone": "",
+    "hours": "الأحد إلى الخميس 8 ص - 6 م",
+    "website": "",
+    "description": "مكتب بريد مصر في مينا جاردن سيتي. مُصنّف على خريطة OpenStreetMap المجتمعية كمكان مهيأ للكراسي المتحركة (wheelchair=yes). لم يتحقق فريق ONEWAY ميدانياً من التفاصيل بعد؛ ساعدنا بتأكيدها أو الإبلاغ عن أي خطأ.",
+    "a11y": {
+      "entrance": true,
+      "ramp": false,
+      "elevator": false,
+      "restroom": false,
+      "parking": false
+    },
+    "amenities": [
+      "مدخل بدون درجات"
+    ],
+    "lat": 29.99134,
+    "lng": 30.980354,
+    "sources": [
+      "https://www.openstreetmap.org/node/13301725196"
+    ]
+  }
+]

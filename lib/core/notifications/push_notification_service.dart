@@ -43,6 +43,18 @@ class PushNotificationService {
   bool _enabled = true;
   String? _currentUid;
   VoidCallback? _onOpenNotifications;
+  VoidCallback? _onOpenAdminAlerts;
+
+  /// Staff (admin/moderator) also get a tray notification for each new
+  /// `admin_notifications` alert while the app is running. Without Cloud
+  /// Functions there is no server push, so this is the only live signal.
+  bool _isStaff = false;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _staffSub;
+  final Set<String> _staffInitialIds = <String>{};
+  bool _staffInitialLoaded = false;
+
+  /// Tray payload prefix of staff alerts, so a tap opens the admin dashboard.
+  static const String adminAlertPayloadPrefix = 'admin:';
 
   StreamSubscription<RemoteMessage>? _fcmForegroundSub;
   StreamSubscription<RemoteMessage>? _fcmOpenedSub;
@@ -77,9 +89,11 @@ class PushNotificationService {
 
   Future<void> initialize({
     required VoidCallback onOpenNotifications,
+    VoidCallback? onOpenAdminAlerts,
     bool initialEnabled = true,
   }) async {
     _onOpenNotifications = onOpenNotifications;
+    _onOpenAdminAlerts = onOpenAdminAlerts;
     _enabled = initialEnabled;
     if (_initialized || kIsWeb) return;
 
@@ -98,8 +112,14 @@ class PushNotificationService {
 
       await _localNotifications.initialize(
         settings: initSettings,
-        onDidReceiveNotificationResponse: (_) {
-          _onOpenNotifications?.call();
+        onDidReceiveNotificationResponse: (response) {
+          final payload = response.payload ?? '';
+          if (payload.startsWith(adminAlertPayloadPrefix) &&
+              _onOpenAdminAlerts != null) {
+            _onOpenAdminAlerts!.call();
+          } else {
+            _onOpenNotifications?.call();
+          }
         },
       );
 
@@ -226,25 +246,94 @@ class PushNotificationService {
       await requestPermissions();
       await _syncCurrentFcmToken(uid);
       _startFirestoreBridge(uid);
+      if (_isStaff && _staffSub == null) _startStaffBridge();
     }
   }
 
   Future<void> detachUser() async {
     _currentUid = null;
+    _isStaff = false;
     await _stopFirestoreBridge();
+    await _stopStaffBridge();
   }
 
   Future<void> setEnabled(bool enabled) async {
     _enabled = enabled;
     if (!enabled) {
       await _stopFirestoreBridge();
+      await _stopStaffBridge();
       return;
     }
     if (_currentUid != null && _currentUid!.isNotEmpty && !kIsWeb) {
       await requestPermissions();
       await _syncCurrentFcmToken(_currentUid!);
       _startFirestoreBridge(_currentUid!);
+      if (_isStaff) _startStaffBridge();
     }
+  }
+
+  /// Turns the staff alert listener on for admins/moderators (and off for
+  /// everyone else). Called whenever the signed-in user's profile loads.
+  Future<void> setStaffAlerts(bool isStaff) async {
+    _isStaff = isStaff;
+    if (!isStaff || !_enabled || kIsWeb) {
+      await _stopStaffBridge();
+      return;
+    }
+    // Before attachUser() the listener starts there instead.
+    if (_currentUid != null && _staffSub == null) _startStaffBridge();
+  }
+
+  void _startStaffBridge() {
+    if (Firebase.apps.isEmpty) return;
+    _staffSub?.cancel();
+    _staffInitialLoaded = false;
+    _staffInitialIds.clear();
+    _staffSub = FirebaseFirestore.instance
+        .collection('admin_notifications')
+        .where('is_read', isEqualTo: false)
+        .limit(50)
+        .snapshots()
+        .listen(
+      (snapshot) {
+        if (!_enabled) return;
+        if (!_staffInitialLoaded) {
+          // Alerts already waiting are shown by the dashboard's bell badge;
+          // only new ones pop up in the tray.
+          for (final doc in snapshot.docs) {
+            _staffInitialIds.add(doc.id);
+          }
+          _staffInitialLoaded = true;
+          return;
+        }
+        for (final change in snapshot.docChanges) {
+          if (change.type != DocumentChangeType.added) continue;
+          final doc = change.doc;
+          if (_staffInitialIds.contains(doc.id)) continue;
+          if (!shouldDeliverOnce('$adminAlertPayloadPrefix${doc.id}')) continue;
+          final data = doc.data();
+          if (data == null) continue;
+          final title = (data['title'] as String?)?.trim() ?? '';
+          final body = (data['body'] as String?)?.trim() ?? '';
+          showSystemNotification(
+            id: '$adminAlertPayloadPrefix${doc.id}'.hashCode & 0x7FFFFFFF,
+            title: title.isNotEmpty ? title : 'تنبيه جديد في لوحة الإدارة',
+            body: body,
+            payload: '$adminAlertPayloadPrefix${doc.id}',
+          );
+        }
+      },
+      onError: (Object e) {
+        debugPrint('Staff alert bridge error: $e');
+      },
+    );
+  }
+
+  Future<void> _stopStaffBridge() async {
+    await _staffSub?.cancel();
+    _staffSub = null;
+    _staffInitialLoaded = false;
+    _staffInitialIds.clear();
   }
 
   Future<void> _syncCurrentFcmToken(String uid) async {

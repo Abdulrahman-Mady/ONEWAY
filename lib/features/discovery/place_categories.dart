@@ -36,6 +36,18 @@ class PlaceCategorySpec {
 
   String title(BuildContext context) => S.t(context, titleAr, titleEn);
 
+  /// The text is this category's id or contains one of its keywords.
+  bool containsKeyword(String raw) {
+    final norm = ArabicNormalizer.normalize(raw);
+    if (norm.isEmpty) return false;
+    if (norm == id) return true;
+    for (final kw in keywords) {
+      final kwNorm = ArabicNormalizer.normalize(kw);
+      if (kwNorm.isNotEmpty && norm.contains(kwNorm)) return true;
+    }
+    return false;
+  }
+
   bool matchesText(String raw) {
     final norm = ArabicNormalizer.normalize(raw);
     if (norm.isEmpty) return false;
@@ -90,6 +102,27 @@ class PlaceCategoryCatalog {
         'health',
       ],
       mapQuery: 'طبي',
+    ),
+    PlaceCategorySpec(
+      id: 'physio',
+      labelAr: 'علاج طبيعي',
+      labelEn: 'Physiotherapy',
+      titleAr: 'مراكز العلاج الطبيعي والتأهيل',
+      titleEn: 'Physiotherapy & Rehabilitation Centers',
+      icon: Icons.accessibility_new_rounded,
+      accentColor: Color(0xFF0891B2),
+      // Not 'طبيعي' alone: it also means "natural" (e.g. nature reserves).
+      keywords: [
+        'علاج طبيعي',
+        'العلاج الطبيعي',
+        'تأهيل',
+        'تاهيل',
+        'physiotherapy',
+        'physio',
+        'rehabilitation',
+        'rehab',
+      ],
+      mapQuery: 'علاج طبيعي',
     ),
     PlaceCategorySpec(
       id: 'shopping',
@@ -227,11 +260,25 @@ class PlaceCategoryCatalog {
   /// canonical [PlaceCategorySpec], or `null` if none matches.
   static PlaceCategorySpec? resolve(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
+    // 1) The text contains a category keyword. More specific categories are
+    //    tried first: "مراكز العلاج الطبيعي" also contains the medical keyword
+    //    'علاج' but belongs to physiotherapy.
+    for (final spec in _specificFirst) {
+      if (spec.containsKeyword(raw)) return spec;
+    }
+    // 2) Looser match (e.g. a short query that is part of a keyword).
     for (final spec in presets) {
       if (spec.matchesText(raw)) return spec;
     }
     return null;
   }
+
+  /// [presets] with the narrower categories ahead of the broad ones they
+  /// overlap with.
+  static final List<PlaceCategorySpec> _specificFirst = [
+    ...presets.where((s) => s.id == 'physio'),
+    ...presets.where((s) => s.id != 'physio'),
+  ];
 
   /// Resolves a [PlaceCategorySpec] for a specific [PlacesRecord].
   static PlaceCategorySpec? forPlace(PlacesRecord place) {

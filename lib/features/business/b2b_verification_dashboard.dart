@@ -775,6 +775,20 @@ class _B2bVerificationDashboardViewState
                   ),
                 ),
                 const SizedBox(height: 14),
+                // A field audit is for a registered place: without one (never
+                // registered, or the request was removed) offer registration.
+                if (snap.businessId == null || snap.businessId!.isEmpty)
+                  OutlinedButton.icon(
+                    key: const Key('b2b_register_first_btn'),
+                    onPressed: widget.onRegisterBusiness,
+                    icon: const Icon(Icons.add_business_rounded),
+                    label: Text(S.t(
+                      context,
+                      'سجّل مكانك أولاً لطلب الفحص الميداني',
+                      'Register your place first to request a field audit',
+                    )),
+                  )
+                else
                 ElevatedButton.icon(
                   key: const Key('b2b_request_audit_btn'),
                   onPressed: _submittingAudit ? null : _submitAuditRequest,

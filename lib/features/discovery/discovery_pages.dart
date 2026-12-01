@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +14,8 @@ import '/backend/schema/favorites_record.dart';
 import '/backend/schema/places_record.dart';
 import '/backend/schema/reviews_record.dart';
 import '/features/accessibility/accessibility_score.dart';
+import '/features/moderation/moderation_service.dart';
+import '/features/moderation/report_content_sheet.dart';
 import '/l10n/app_strings.dart';
 import '/pages/submit_accessibility_report/submit_accessibility_report_widget.dart';
 
@@ -32,10 +36,29 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   bool _isReadingAloud = false;
   final FlutterTts _tts = FlutterTts();
 
+  // Reviews hidden for this user: blocked authors and reviews they reported.
+  HiddenContent _hidden = HiddenContent.empty;
+  bool _hiddenLoaded = false;
+  StreamSubscription<HiddenContent>? _hiddenSub;
+  Timer? _hiddenFallback;
+
   @override
   void initState() {
     super.initState();
     _checkFavorite();
+    _hiddenSub = ModerationService.instance
+        .hiddenContent(currentUserUid)
+        .listen((hidden) {
+      if (!mounted) return;
+      setState(() {
+        _hidden = hidden;
+        _hiddenLoaded = true;
+      });
+    });
+    // Never keep reviews behind a spinner if the lists are slow to arrive.
+    _hiddenFallback = Timer(const Duration(seconds: 3), () {
+      if (mounted && !_hiddenLoaded) setState(() => _hiddenLoaded = true);
+    });
     final compat = AccessibilityScorer.evaluatePlace(
       widget.place,
       mobilityType:
@@ -103,6 +126,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
 
   @override
   void dispose() {
+    _hiddenSub?.cancel();
+    _hiddenFallback?.cancel();
     try {
       _tts.stop();
     } catch (_) {}
@@ -320,7 +345,11 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                                   'تم إضافة تقييمك بنجاح. شكراً لمساهمتك!');
                             } catch (e) {
                               setModalState(() => submitting = false);
-                              _showMessage('تعذر إضافة التقييم: $e');
+                              final denied = e is FirebaseException &&
+                                  e.code == 'permission-denied';
+                              _showMessage(denied
+                                  ? 'تعذر نشر التقييم. إذا كان حسابك موقوفاً عن النشر فتواصل مع الدعم.'
+                                  : 'تعذر إضافة التقييم. تحقق من الاتصال وحاول مرة أخرى.');
                             }
                           },
                     child: Text(submitting ? 'جارٍ الحفظ...' : 'نشر التقييم'),
@@ -679,12 +708,36 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                     ),
                   );
                 }
-                if (!snapshot.hasData) {
+                if (!snapshot.hasData || !_hiddenLoaded) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final reviews = snapshot.data!.docs
+                final allReviews = snapshot.data!.docs
                     .map(ReviewsRecord.fromSnapshot)
                     .toList();
+                final reviews = allReviews
+                    .where((r) => !_hidden.hidesReview(
+                          reviewId: r.reference.id,
+                          authorId: r.createdBy,
+                        ))
+                    .toList();
+                final hiddenCount = allReviews.length - reviews.length;
+
+                if (reviews.isEmpty && hiddenCount > 0) {
+                  return Card(
+                    color: theme.surfaceVariant,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        S.t(
+                          context,
+                          'التقييمات هنا مخفية لأنك حظرت كاتبيها أو أبلغت عنها.',
+                          'Reviews here are hidden because you blocked their authors or reported them.',
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }
 
                 if (reviews.isEmpty) {
                   return Card(
@@ -778,6 +831,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                                         ),
                                       ),
                                     ),
+                                    if (r.createdBy.isNotEmpty &&
+                                        r.createdBy != currentUserUid)
+                                      ReviewModerationMenu(
+                                        reviewId: r.reference.id,
+                                        authorId: r.createdBy,
+                                        authorName: r.userName,
+                                        placeId: place.reference.id,
+                                        comment: r.comment,
+                                      ),
                                   ],
                                 ),
                                 if (r.comment.isNotEmpty) ...[
@@ -805,6 +867,22 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                   S.t(context, 'الإبلاغ عن معلومة غير دقيقة أو عائق بهذا المكان',
                       'Report an inaccuracy or barrier at this place'),
                   style: TextStyle(color: theme.error)),
+            ),
+            TextButton.icon(
+              onPressed: () => showReportContentSheet(
+                context,
+                ReportTarget.place(
+                  placeId: place.reference.id,
+                  name: place.name,
+                ),
+              ),
+              icon: Icon(Icons.flag_outlined,
+                  size: 18, color: theme.secondaryText),
+              label: Text(
+                S.t(context, 'الإبلاغ عن صور أو محتوى غير لائق في هذا المكان',
+                    'Report inappropriate photos or content for this place'),
+                style: TextStyle(color: theme.secondaryText),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
