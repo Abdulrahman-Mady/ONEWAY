@@ -10,6 +10,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/core/constants/app_constants.dart';
 import '/features/admin/admin_alerts.dart';
+import '/features/admin/owner_place_merge.dart';
 import '/features/admin/pending_review_badge.dart';
 import '/features/discovery/places_repository.dart';
 import '/features/emergency/emergency_service.dart';
@@ -3204,41 +3205,45 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
           ((raw['claimed_existing_place_id'] as String?) ?? '').trim();
       final existingBranchIds = List<String>.from(biz.branchPlaceIds);
 
-      // Build canonical place payload from the Place Owner's submitted data
+      // The place this approval updates: the business's already linked place,
+      // else the listed place the owner claimed. Read it first so the owner's
+      // empty fields never erase what the place already shows.
+      final mergeTargetId = existingBranchIds.isNotEmpty
+          ? existingBranchIds.first
+          : claimedPlaceId;
+      Map<String, dynamic>? existingPlace;
+      if (mergeTargetId.isNotEmpty) {
+        final snap = await PlacesRecord.collection.doc(mergeTargetId).get();
+        if (snap.exists) existingPlace = snap.data();
+      }
+
       final loc = biz.location;
       final placePayload = <String, dynamic>{
-        'name': biz.businessName,
-        'category': biz.category.isNotEmpty ? biz.category : 'مرافق عامة',
-        'description': biz.description,
-        'address': biz.address,
-        'governorate': biz.governorate.isNotEmpty ? biz.governorate : 'القاهرة',
-        'city': biz.city.isNotEmpty ? biz.city : 'القاهرة',
-        'phone_number': biz.phoneNumber,
-        'opening_hours': biz.openingHours,
-        'website': (raw['website'] as String?) ?? '',
-        if (biz.photoUrl.isNotEmpty) 'photo_url': biz.photoUrl,
-        if (((raw['entrance_photo_url'] as String?) ?? '').isNotEmpty)
-          'entrance_photo_url': raw['entrance_photo_url'],
-        if (((raw['elevator_photo_url'] as String?) ?? '').isNotEmpty)
-          'elevator_photo_url': raw['elevator_photo_url'],
-        if (((raw['restroom_photo_url'] as String?) ?? '').isNotEmpty)
-          'restroom_photo_url': raw['restroom_photo_url'],
-        if (loc != null) ...{
-          'location': GeoPoint(loc.latitude, loc.longitude),
-          'geo': PlacesRepository.buildGeoField(loc.latitude, loc.longitude),
-        },
-        if (raw['accessibility_features'] is Map)
-          'accessibility_features': raw['accessibility_features']
-        else
-          'accessibility_features': {
-            'wheelchairEntrance': true,
-            'ramp': true,
-            'suitableElevator': false,
-            'accessibleRestroom': false,
-            'accessibleParking': false,
-          },
-        if (raw['amenities'] is List)
-          'amenities': List<String>.from(raw['amenities'] as List),
+        ...ownerPlaceFields(
+          OwnerPlaceInput(
+            name: biz.businessName,
+            category: biz.category,
+            description: biz.description,
+            address: biz.address,
+            governorate: biz.governorate,
+            city: biz.city,
+            phone: biz.phoneNumber,
+            openingHours: biz.openingHours,
+            website: (raw['website'] as String?) ?? '',
+            photoUrl: biz.photoUrl,
+            entrancePhotoUrl: (raw['entrance_photo_url'] as String?) ?? '',
+            elevatorPhotoUrl: (raw['elevator_photo_url'] as String?) ?? '',
+            restroomPhotoUrl: (raw['restroom_photo_url'] as String?) ?? '',
+            location: loc == null ? null : GeoPoint(loc.latitude, loc.longitude),
+            accessibilityFeatures: raw['accessibility_features'] is Map
+                ? Map<String, dynamic>.from(raw['accessibility_features'] as Map)
+                : null,
+            amenities: raw['amenities'] is List
+                ? (raw['amenities'] as List).whereType<String>().toList()
+                : const [],
+          ),
+          existing: existingPlace,
+        ),
         'business_id': biz.reference.id,
         'data_source': 'business_owner',
         'verification_status': 'verified',
@@ -3248,20 +3253,15 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
       };
 
       String linkedPlaceId = '';
-      if (existingBranchIds.isNotEmpty) {
-        linkedPlaceId = existingBranchIds.first;
-        await PlacesRecord.collection.doc(linkedPlaceId).set(
-              placePayload,
-              SetOptions(merge: true),
-            );
-      } else if (claimedPlaceId.isNotEmpty) {
-        // Owner claimed an existing community-suggested place -> merge & link without duplicating!
-        linkedPlaceId = claimedPlaceId;
+      if (existingPlace != null) {
+        // Claimed or already linked place -> update it in place, no duplicate.
+        linkedPlaceId = mergeTargetId;
         await PlacesRecord.collection.doc(linkedPlaceId).set(
               placePayload,
               SetOptions(merge: true),
             );
       } else {
+        // New place (or the claimed one was deleted meanwhile).
         placePayload['photos'] = <String>[];
         placePayload['created_at'] = FieldValue.serverTimestamp();
         final created = await PlacesRecord.collection.add(placePayload);
