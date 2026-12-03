@@ -2,6 +2,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/emergency_contacts_record.dart';
 import '/core/analytics/analytics_service.dart';
 import '/features/emergency/emergency_service.dart';
+import '/features/guide/official_sources.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
@@ -425,6 +426,23 @@ class _EmergencySOSWidgetState extends State<EmergencySOSWidget> {
                             ),
                           )
                           .toList(),
+                    ),
+                    const SizedBox(height: 10),
+                    // Official sources of the numbers (Play Misleading Claims policy).
+                    const OfficialSourceLinks(
+                      sources: [OfficialSource.mohp, OfficialSource.moi],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      S.t(
+                        context,
+                        'ONEWAY تطبيق مستقل ولا يمثل أي جهة حكومية؛ الأرقام اختصارات للاتصال فقط.',
+                        'ONEWAY is independent and does not represent any government entity; numbers are call shortcuts only.',
+                      ),
+                      style: theme.bodySmall.copyWith(
+                        fontSize: 11.5,
+                        color: theme.secondaryText,
+                      ),
                     ),
                     const SizedBox(height: 28),
 

@@ -1,5 +1,6 @@
 import '/core/utils/arabic_normalizer.dart';
 import '/features/guide/egypt_guide_page.dart';
+import '/features/guide/official_sources.dart';
 import 'voice_assistant_models.dart';
 
 /// Offline-ready Egyptian accessibility rights, services, transit, and official
@@ -7,7 +8,7 @@ import 'voice_assistant_models.dart';
 class EgyptKnowledgeBase {
   EgyptKnowledgeBase._();
 
-  static const String mossPortalUrl = 'https://rdis.moss.gov.eg/';
+  static const String mossPortalUrl = 'https://www.moss.gov.eg/'; // = OfficialSource.moss.url
 
   /// Official Egyptian emergency and disability support hotlines.
   static const List<EgyptianHotline> hotlines = [
@@ -95,6 +96,75 @@ class EgyptKnowledgeBase {
   /// Attempts to match an explicit hotline request (either asking for the
   /// number or asking to call it).
   static AIResponse? matchHotlineQuery(
+    String normalizedQuery, {
+    required bool isEnglish,
+  }) {
+    final r = _matchHotlineQuery(normalizedQuery, isEnglish: isEnglish);
+    if (r == null) return null;
+    // Sources of every number the answer offers to call.
+    final numbers = <String>{
+      if (r.primaryAction?.phoneNumber != null) r.primaryAction!.phoneNumber!,
+      for (final a in r.quickActions)
+        if (a.phoneNumber != null) a.phoneNumber!,
+    };
+    return withOfficialSources(r, [
+      for (final n in numbers)
+        if (_hotlineSources[n] != null) _hotlineSources[n]!,
+    ]);
+  }
+
+  /// Official source of each hotline number.
+  static const Map<String, OfficialSource> _hotlineSources = {
+    '123': OfficialSource.mohp,
+    '122': OfficialSource.moi,
+    '180': OfficialSource.moi,
+    '16736': OfficialSource.ncpd,
+    '16439': OfficialSource.moss,
+    '16528': OfficialSource.shakwa,
+  };
+
+  /// Appends the official sources (Google Play Misleading Claims policy:
+  /// government information must link to its original source) and a
+  /// not-a-government-app note, plus one "official source" button per source.
+  static AIResponse withOfficialSources(
+    AIResponse r,
+    List<OfficialSource> sources,
+  ) {
+    final unique = sources.toSet().toList();
+    if (unique.isEmpty) return r;
+    final line = r.isEnglish
+        ? '\n\nOfficial source: ${unique.map((s) => '${s.nameEn} (${s.host})').join(', ')}. ONEWAY is independent and does not represent any government entity.'
+        : '\n\nالمصدر الرسمي: ${unique.map((s) => '${s.nameAr} (${s.host})').join('، ')}. ONEWAY تطبيق مستقل ولا يمثل أي جهة حكومية.';
+    final existingUrls = r.quickActions.map((a) => a.url).toSet();
+    return AIResponse(
+      intent: r.intent,
+      replyText: r.replyText + line,
+      spokenText: r.spokenText,
+      places: r.places,
+      placeMatches: r.placeMatches,
+      navigationRoute: r.navigationRoute,
+      emergencyResult: r.emergencyResult,
+      primaryAction: r.primaryAction,
+      quickActions: [
+        ...r.quickActions,
+        for (final src in unique)
+          if (!existingUrls.contains(src.url))
+            AssistantAction(
+              type: AssistantActionType.openUrl,
+              labelAr: 'المصدر الرسمي: ${src.nameAr}',
+              labelEn: 'Official source: ${src.nameEn}',
+              url: src.url,
+              iconName: 'link',
+            ),
+      ],
+      followUpSuggestions: r.followUpSuggestions,
+      interactionId: r.interactionId,
+      source: r.source,
+      isEnglish: r.isEnglish,
+    );
+  }
+
+  static AIResponse? _matchHotlineQuery(
     String normalizedQuery, {
     required bool isEnglish,
   }) {
@@ -218,6 +288,28 @@ class EgyptKnowledgeBase {
   /// Answers offline questions about Egypt's disability rights, services,
   /// Integrated Services Card, adapted cars, Law 10/2018, and accessible transit.
   static AIResponse? matchGuideQuestion(
+    String normalizedQuery, {
+    required bool isEnglish,
+  }) {
+    final r = _matchGuideQuestion(normalizedQuery, isEnglish: isEnglish);
+    if (r == null) return null;
+    final t = r.replyText;
+    final List<OfficialSource> sources;
+    if (t.startsWith('بطاقة الخدمات المتكاملة') || t.startsWith('Integrated Services Card')) {
+      sources = const [OfficialSource.moss, OfficialSource.mohp];
+    } else if (t.startsWith('السيارات المجهزة') || t.startsWith('Adapted Vehicles')) {
+      sources = const [OfficialSource.customs, OfficialSource.moi, OfficialSource.mohp];
+    } else if (t.startsWith('أهم حقوقك في قانون') || t.startsWith('Your Rights Under')) {
+      sources = const [OfficialSource.law10of2018, OfficialSource.ncpd];
+    } else if (t.startsWith('المواصلات العامة') || t.startsWith('Cairo Metro')) {
+      sources = const [OfficialSource.nat, OfficialSource.moss];
+    } else {
+      sources = const [];
+    }
+    return withOfficialSources(r, sources);
+  }
+
+  static AIResponse? _matchGuideQuestion(
     String normalizedQuery, {
     required bool isEnglish,
   }) {

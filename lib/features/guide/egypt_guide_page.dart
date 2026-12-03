@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '/core/analytics/analytics_service.dart';
 import '/core/constants/app_constants.dart';
+import '/features/guide/official_sources.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/nav/nav.dart';
 import '/l10n/app_strings.dart';
@@ -35,52 +36,39 @@ class EgyptGuidePage extends StatelessWidget {
     }
   }
 
-  Future<void> _openUrl(BuildContext context, String url) async {
-    final uri = Uri.parse(url);
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              S.t(context, 'تعذر فتح الرابط حالياً.', 'Could not open link.'),
-            ),
-          ),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
     final hPad = OnewayResponsive.horizontalPadding(context);
 
-    final hotlines = <({String nameAr, String nameEn, String number, IconData icon})>[
+    final hotlines = <({String nameAr, String nameEn, String number, IconData icon, OfficialSource source})>[
       (
         nameAr: 'المجلس القومي لذوي الإعاقة',
         nameEn: 'National Council for Disabilities',
         number: '16736',
         icon: Icons.accessible_forward_rounded,
+        source: OfficialSource.ncpd,
       ),
       (
         nameAr: 'وزارة التضامن الاجتماعي',
         nameEn: 'Ministry of Social Solidarity',
         number: '16439',
         icon: Icons.badge_outlined,
+        source: OfficialSource.moss,
       ),
       (
         nameAr: 'شكاوى مجلس الوزراء',
         nameEn: 'Cabinet Complaints Hotline',
         number: '16528',
         icon: Icons.support_agent_rounded,
+        source: OfficialSource.shakwa,
       ),
       (
         nameAr: 'الإسعاف',
         nameEn: 'Ambulance',
         number: '123',
         icon: Icons.local_hospital_rounded,
+        source: OfficialSource.mohp,
       ),
     ];
 
@@ -169,6 +157,8 @@ class EgyptGuidePage extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                const GovernmentDisclaimerCard(),
                 const SizedBox(height: 20),
 
                 // Guide Sections
@@ -201,10 +191,7 @@ class EgyptGuidePage extends StatelessWidget {
                     '• 5% employment quota, university & housing facilitation.\n'
                     '• Free or discounted access to public museums & heritage sites.',
                   ),
-                  actionLabel: S.t(context, 'فتح بوابة وزارة التضامن',
-                      'Open Ministry Portal'),
-                  onAction: () =>
-                      _openUrl(context, 'https://rdis.moss.gov.eg/'),
+                  sources: const [OfficialSource.moss, OfficialSource.mohp],
                 ),
                 const SizedBox(height: 12),
 
@@ -226,6 +213,11 @@ class EgyptGuidePage extends StatelessWidget {
                     '• Book a dedicated adapted-vehicle medical exam via the Specialized Medical Councils to determine required modifications.\n'
                     '• Submit the approved medical decision to Traffic & Customs authorities per current regulations.',
                   ),
+                  sources: const [
+                    OfficialSource.customs,
+                    OfficialSource.moi,
+                    OfficialSource.mohp,
+                  ],
                 ),
                 const SizedBox(height: 12),
 
@@ -247,6 +239,7 @@ class EgyptGuidePage extends StatelessWidget {
                     '• Integrated Services Card holders receive reduced-fare tickets and passes on Metro and Railways.\n'
                     '• Always check recent community reports on ONEWAY before using older Line 1/2 stations.',
                   ),
+                  sources: const [OfficialSource.nat, OfficialSource.moss],
                 ),
                 const SizedBox(height: 12),
 
@@ -272,6 +265,7 @@ class EgyptGuidePage extends StatelessWidget {
                     '• 5% employment quota in workplaces with 20+ employees, plus one paid reduced working hour daily.\n'
                     '• Report violations via the National Council hotline (16736).',
                   ),
+                  sources: const [OfficialSource.law10of2018, OfficialSource.ncpd],
                 ),
 
                 const SizedBox(height: 22),
@@ -296,13 +290,31 @@ class EgyptGuidePage extends StatelessWidget {
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, fontSize: 14),
                       ),
-                      subtitle: Text(
-                        h.number,
-                        style: TextStyle(
-                          color: theme.primary,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            h.number,
+                            style: TextStyle(
+                              color: theme.primary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => openOfficialSource(context, h.source),
+                            child: Text(
+                              S.t(context, 'المصدر الرسمي: ${h.source.host}',
+                                  'Official source: ${h.source.host}'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.secondaryText,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       trailing: IconButton.filledTonal(
                         tooltip: S.t(context, 'اتصال', 'Call'),
@@ -314,6 +326,28 @@ class EgyptGuidePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
+                const SizedBox(height: 12),
+                Card(
+                  key: const Key('official_sources_list'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          S.t(context, 'المصادر الرسمية للمعلومات الحكومية',
+                              'Official sources of government information'),
+                          style: theme.titleSmall.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: theme.primaryText,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const OfficialSourceLinks(sources: OfficialSource.all),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Card(
                   child: Padding(
@@ -382,8 +416,7 @@ class _GuideExpansionCard extends StatelessWidget {
     required this.subtitle,
     required this.body,
     this.initiallyExpanded = false,
-    this.actionLabel,
-    this.onAction,
+    this.sources = const [],
   });
 
   final FlutterFlowTheme theme;
@@ -394,8 +427,7 @@ class _GuideExpansionCard extends StatelessWidget {
   final String subtitle;
   final String body;
   final bool initiallyExpanded;
-  final String? actionLabel;
-  final VoidCallback? onAction;
+  final List<OfficialSource> sources;
 
   @override
   Widget build(BuildContext context) {
@@ -445,15 +477,11 @@ class _GuideExpansionCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (actionLabel != null && onAction != null) ...[
+            if (sources.isNotEmpty) ...[
               const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: Text(actionLabel!),
-                ),
+                child: OfficialSourceLinks(sources: sources),
               ),
             ],
           ],

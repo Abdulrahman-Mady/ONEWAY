@@ -443,7 +443,7 @@ void main() {
 
       final card = await OnewayAIEngine.processQuery(null, 'خطوات بطاقة الخدمات المتكاملة');
       expect(card.intent, AIIntentType.egyptGuide);
-      expect(card.quickActions.any((a) => a.url == 'https://rdis.moss.gov.eg/'), isTrue);
+      expect(card.quickActions.any((a) => a.url == 'https://www.moss.gov.eg/'), isTrue);
 
       final law10 = await OnewayAIEngine.processQuery(null, 'What are my rights in Law 10 of 2018?');
       expect(law10.intent, AIIntentType.egyptGuide);
