@@ -1,5 +1,6 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
+const { FieldValue } = require("firebase-admin/firestore");
 
 admin.initializeApp();
 
@@ -43,7 +44,7 @@ async function writeAuditLog({ actorUid, action, targetUid, metadata = {} }) {
     action,
     target_uid: targetUid,
     metadata,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
   });
 }
 
@@ -58,7 +59,7 @@ async function grantInitialSuperAdmin(user) {
       uid: user.uid,
       email: user.email || null,
       role: "superAdmin",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -103,7 +104,7 @@ async function grantAllowlistedAdmin(user) {
       uid: user.uid,
       email: user.email || null,
       role: "admin",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -155,7 +156,7 @@ exports.addAllowedAdminEmail = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("invalid-argument", "A valid email address is required.");
   }
   await db.doc(ALLOWLIST_DOC).set(
-    { emails: admin.firestore.FieldValue.arrayUnion(email) },
+    { emails: FieldValue.arrayUnion(email) },
     { merge: true },
   );
   await writeAuditLog({
@@ -176,7 +177,7 @@ exports.removeAllowedAdminEmail = functions.https.onCall(async (data, context) =
     throw new functions.https.HttpsError("invalid-argument", "Email is required.");
   }
   await db.doc(ALLOWLIST_DOC).set(
-    { emails: admin.firestore.FieldValue.arrayRemove(email) },
+    { emails: FieldValue.arrayRemove(email) },
     { merge: true },
   );
   await writeAuditLog({
@@ -238,7 +239,7 @@ exports.setUserRole = functions.https.onCall(async (data, context) => {
     {
       uid,
       role,
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -274,9 +275,9 @@ exports.approveBusinessApplication = functions.https.onCall(async (data, context
   // Update business status to active
   await businessRef.update({
     status: "active",
-    approved_at: admin.firestore.FieldValue.serverTimestamp(),
+    approved_at: FieldValue.serverTimestamp(),
     admin_notes: adminNotes,
-    updated_at: admin.firestore.FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   });
 
   // Update user role to businessOwner
@@ -289,7 +290,7 @@ exports.approveBusinessApplication = functions.https.onCall(async (data, context
       role: "businessOwner",
       business_application_id: businessId,
       business_application_status: "approved",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -302,7 +303,7 @@ exports.approveBusinessApplication = functions.https.onCall(async (data, context
     type: "business_approved",
     business_id: businessId,
     is_read: false,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
   });
 
   await writeAuditLog({
@@ -341,9 +342,9 @@ exports.rejectBusinessApplication = functions.https.onCall(async (data, context)
   // Update business status to rejected
   await businessRef.update({
     status: "rejected",
-    rejected_at: admin.firestore.FieldValue.serverTimestamp(),
+    rejected_at: FieldValue.serverTimestamp(),
     rejection_reason: rejectionReason,
-    updated_at: admin.firestore.FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   });
 
   // Update user role back to user (if they were businessOwner)
@@ -355,7 +356,7 @@ exports.rejectBusinessApplication = functions.https.onCall(async (data, context)
       uid: ownerUid,
       role: "user",
       business_application_status: "rejected",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -368,7 +369,7 @@ exports.rejectBusinessApplication = functions.https.onCall(async (data, context)
     type: "business_rejected",
     business_id: businessId,
     is_read: false,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
   });
 
   await writeAuditLog({
@@ -404,9 +405,9 @@ exports.suspendBusiness = functions.https.onCall(async (data, context) => {
   // Update business status to suspended
   await businessRef.update({
     status: "suspended",
-    suspended_at: admin.firestore.FieldValue.serverTimestamp(),
+    suspended_at: FieldValue.serverTimestamp(),
     suspension_reason: suspensionReason,
-    updated_at: admin.firestore.FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   });
 
   // Notify owner
@@ -417,7 +418,7 @@ exports.suspendBusiness = functions.https.onCall(async (data, context) => {
     type: "business_suspended",
     business_id: businessId,
     is_read: false,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
   });
 
   await writeAuditLog({
@@ -451,7 +452,7 @@ exports.setUserRoleByAdmin = functions.https.onCall(async (data, context) => {
     {
       uid,
       role,
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -483,7 +484,6 @@ const ASSISTANT_ROUTES = new Set([
   "SubmitAccessibilityReport",
   "FavoritesPage",
   "EmergencySOS",
-  "EgyptGuide",
   "MyReports",
   "NotificationsPage",
   "SettingsPage",
@@ -503,12 +503,10 @@ const ASSISTANT_ACTIONS = new Set([
   "navigate",
   "directions",
   "call_place",
-  "call_hotline",
   "favorite_add",
   "favorite_remove",
   "open_place",
   "setting",
-  "open_url",
   ...ASSISTANT_ROUTES,
 ]);
 
@@ -524,7 +522,6 @@ const ASSISTANT_SETTINGS = new Set([
   "mobility_type",
 ]);
 
-const OFFICIAL_HOTLINES = new Set(["123", "122", "180", "16736", "16439", "16528"]);
 
 function haversineKm(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -563,7 +560,186 @@ function extractInteractionText(payload) {
   return "";
 }
 
-exports.assistantQuery = functions.https.onCall(async (data, context) => {
+// --- Assistant helpers -------------------------------------------------------
+// Daily per-user cap keeps the Gemini bill predictable even if someone loops
+// the assistant. Over the cap the app answers with its local engine.
+const DAILY_ASSISTANT_LIMIT = 60;
+const ASSISTANT_PLACES_FOR_MODEL = 20;
+const PLACES_CACHE_MS = 5 * 60 * 1000;
+let placesCache = { at: 0, docs: [] };
+
+async function consumeAssistantQuota(uid) {
+  const day = new Date().toISOString().slice(0, 10);
+  const ref = db.collection("assistantUsage").doc(uid);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const d = snap.exists ? snap.data() : {};
+    const count = d.day === day ? Number(d.count || 0) : 0;
+    if (count >= DAILY_ASSISTANT_LIMIT) return false;
+    tx.set(ref, { day, count: count + 1, updated_at: FieldValue.serverTimestamp() });
+    return true;
+  });
+}
+
+// Published places, cached per instance so each question costs one read at most
+// every few minutes instead of hundreds.
+async function publishedPlaces() {
+  if (Date.now() - placesCache.at < PLACES_CACHE_MS && placesCache.docs.length > 0) {
+    return placesCache.docs;
+  }
+  const snap = await db
+    .collection("places")
+    .where("verification_status", "==", "verified")
+    .limit(500)
+    .get();
+  placesCache = { at: Date.now(), docs: snap.docs.map((d) => ({ id: d.id, data: d.data() })) };
+  return placesCache.docs;
+}
+
+function normalizeArabic(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي");
+}
+
+// Ranks places for the question: places whose name, category or area appear in
+// the question first, then the nearest ones. Exported for tests.
+function rankPlacesForQuery(docs, query, userLoc, limit) {
+  const words = normalizeArabic(query)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 3);
+  const scored = docs.map(({ id, data: p }) => {
+    const loc = p.location;
+    let distanceKm = null;
+    if (userLoc && loc && typeof loc.latitude === "number" && typeof loc.longitude === "number") {
+      distanceKm = Number(haversineKm(userLoc.lat, userLoc.lng, loc.latitude, loc.longitude).toFixed(1));
+    }
+    const hay = normalizeArabic([p.name, p.category, p.city, p.governorate].join(" "));
+    const hits = words.filter((w) => hay.includes(w)).length;
+    return { id, p, distanceKm, hits };
+  });
+  scored.sort((a, b) =>
+    (b.hits - a.hits) ||
+    ((a.distanceKm ?? Number.MAX_VALUE) - (b.distanceKm ?? Number.MAX_VALUE)));
+  return scored.slice(0, limit).map(({ id, p, distanceKm }) => ({
+    id,
+    name: p.name,
+    category: p.category,
+    city: p.city,
+    governorate: p.governorate,
+    rating: p.rating,
+    phone: p.phone_number || "",
+    hours: p.opening_hours || "",
+    distanceKm,
+    fieldVerified: Boolean(p.verification_evidence && String(p.verification_evidence).trim()),
+    features: p.accessibility_features || {},
+  }));
+}
+exports.rankPlacesForQuery = rankPlacesForQuery;
+
+// --- Gemini (standard generateContent API) ---------------------------------
+// The model is picked from the models this key can use, newest Flash first, so
+// a retired model name never silently breaks the assistant. GEMINI_MODEL
+// (environment variable) pins one explicitly.
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
+let geminiModel = (process.env.GEMINI_MODEL || "").trim();
+
+function modelVersion(name) {
+  const m = /gemini-(\d+(?:\.\d+)?)/.exec(name);
+  return m ? Number(m[1]) : 0;
+}
+
+async function pickGeminiModel(apiKey) {
+  const resp = await fetch(`${GEMINI_BASE}/models?pageSize=200`, {
+    headers: { "x-goog-api-key": apiKey },
+  });
+  if (!resp.ok) {
+    console.error("assistantQuery: listing models failed", resp.status, (await resp.text()).slice(0, 300));
+    return "";
+  }
+  const body = await resp.json();
+  const usable = (body.models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+    .map((m) => String(m.name || "").replace(/^models\//, ""))
+    .filter((n) => /^gemini-[\d.]+-flash/.test(n) &&
+      !/(lite|image|tts|audio|live|thinking|exp|preview|embedding|8b)/.test(n));
+  usable.sort((a, b) =>
+    (modelVersion(b) - modelVersion(a)) ||
+    // Prefer the plain alias ("gemini-2.5-flash") over dated variants.
+    (a.length - b.length));
+  console.info("assistantQuery: usable models", usable.slice(0, 5));
+  return usable[0] || "";
+}
+
+// Exported for tests: pulls the JSON object out of a model reply even when it
+// is wrapped in a code fence.
+function parseModelJson(text) {
+  const t = String(text || "").trim();
+  try {
+    return JSON.parse(t);
+  } catch (_) {
+    const start = t.indexOf("{");
+    const end = t.lastIndexOf("}");
+    if (start < 0 || end <= start) throw new Error("no JSON object");
+    return JSON.parse(t.slice(start, end + 1));
+  }
+}
+exports.parseModelJson = parseModelJson;
+
+async function callGemini(apiKey, body) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (!geminiModel) geminiModel = await pickGeminiModel(apiKey);
+    if (!geminiModel) return { ok: false, status: 0 };
+    let resp;
+    try {
+      resp = await fetch(`${GEMINI_BASE}/models/${geminiModel}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      console.error("assistantQuery: network error", String(e).slice(0, 200));
+      return { ok: false, status: 0, model: geminiModel };
+    }
+    if (resp.ok) {
+      const data = await resp.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const text = parts.filter((p) => typeof p.text === "string" && !p.thought)
+        .map((p) => p.text).join("").trim();
+      if (!text) {
+        console.error("assistantQuery: empty reply", { model: geminiModel, finish: data?.candidates?.[0]?.finishReason });
+        return { ok: false, status: 200, model: geminiModel };
+      }
+      return { ok: true, text, model: geminiModel };
+    }
+    const errText = (await resp.text()).slice(0, 300);
+    console.error("assistantQuery: Gemini error", resp.status, geminiModel, errText);
+    if (resp.status === 400 && /thinking/i.test(errText) && body.generationConfig?.thinkingConfig) {
+      delete body.generationConfig.thinkingConfig;
+      attempt -= 1;
+      continue;
+    }
+    // Unknown or retired model: pick again once.
+    if ((resp.status === 404 || resp.status === 400) && attempt === 0 && /model/i.test(errText)) {
+      geminiModel = "";
+      continue;
+    }
+    return { ok: false, status: resp.status, model: geminiModel };
+  }
+  return { ok: false, status: 0 };
+}
+
+const VOICE_FLOW_ACTIONS = new Set(["start_report", "start_review", "start_suggestion", "start_profile"]);
+
+// The Gemini key lives in Secret Manager (firebase functions:secrets:set GEMINI_API_KEY).
+exports.assistantQuery = functions
+  .runWith({ secrets: ["GEMINI_API_KEY"] })
+  .https.onCall(async (data, context) => {
   if (!context.auth?.uid) {
     throw new functions.https.HttpsError("unauthenticated", "Authentication is required.");
   }
@@ -578,8 +754,12 @@ exports.assistantQuery = functions.https.onCall(async (data, context) => {
   if (!apiKey) {
     return { fallback: true };
   }
+  if (!(await consumeAssistantQuota(context.auth.uid))) {
+    return { fallback: true, limited: true };
+  }
 
   const locale = data.locale === "en" ? "en" : "ar";
+  const dialect = data.dialect === "msa" ? "msa" : "egyptian";
   const mobilityType = typeof data.mobilityType === "string"
     ? data.mobilityType.trim().slice(0, 80)
     : "";
@@ -601,44 +781,23 @@ exports.assistantQuery = functions.https.onCall(async (data, context) => {
         }))
     : [];
 
-  // Ground the answer in Firestore places (server-side read).
-  const snap = await db
-    .collection("places")
-    .where("verification_status", "==", "verified")
-    .limit(60)
-    .get();
-  const places = snap.docs.map((d) => {
-    const p = d.data();
-    const loc = p.location;
-    let distanceKm = null;
-    if (userLoc && loc && typeof loc.latitude === "number" && typeof loc.longitude === "number") {
-      distanceKm = Number(
-        haversineKm(userLoc.lat, userLoc.lng, loc.latitude, loc.longitude).toFixed(1),
-      );
-    }
-    return {
-      id: d.id,
-      name: p.name,
-      category: p.category,
-      city: p.city,
-      governorate: p.governorate,
-      rating: p.rating,
-      phone: p.phone_number || "",
-      hours: p.opening_hours || "",
-      distanceKm,
-      fieldVerified: Boolean(p.verification_evidence && String(p.verification_evidence).trim()),
-      features: p.accessibility_features || {},
-    };
-  });
+  // Ground the answer in the published places most relevant to this question.
+  const places = rankPlacesForQuery(
+    await publishedPlaces(), query, userLoc, ASSISTANT_PLACES_FOR_MODEL);
 
   const systemPrompt = [
     locale === "en"
       ? "You are ONEWAY's smart, empathetic voice assistant for wheelchair & mobility accessibility in Egypt. Reply clearly in concise, natural English."
-      : "أنت المساعد الصوتي الذكي لتطبيق وان واي (ONEWAY) لذوي الإعاقة الحركية ومستخدمي الكراسي المتحركة وكبار السن في مصر. افهم المستخدم سواء تحدث باللهجة المصرية أو العربية الفصحى، ورد دائماً باللغة العربية الفصحى البسيطة والواضحة والقصيرة (مناسبة تماماً للنطق الصوتي TTS بدون عامية أو رموز معقدة).",
+      : dialect === "msa"
+        ? "أنت المساعد الصوتي الذكي لتطبيق وان واي (ONEWAY) لذوي الإعاقة الحركية ومستخدمي الكراسي المتحركة وكبار السن في مصر. افهم المستخدم سواء تحدث باللهجة المصرية أو العربية الفصحى، ورد دائماً باللغة العربية الفصحى البسيطة والواضحة والقصيرة (مناسبة تماماً للنطق الصوتي TTS بدون عامية أو رموز معقدة)."
+        : "أنت المساعد الصوتي الذكي لتطبيق وان واي (ONEWAY) لذوي الإعاقة الحركية ومستخدمي الكراسي المتحركة وكبار السن في مصر. فيه مستخدمين مش بيعرفوا يقروا أو يكتبوا وبيعتمدوا على الصوت بس، فرد بالعامية المصرية البسيطة، بجمل قصيرة وكلمات سهلة تتنطق بوضوح، من غير رموز ولا إيموجي ولا أرقام كتير. لو حاجة مش واضحة اسأل سؤال واحد بسيط.",
     "Ground all place answers strictly in the provided places list — never invent places or fake accessibility claims. If a feature is missing/false or if fieldVerified is false, say so honestly in clear standard Arabic (مثلاً: هذا المكان مضاف وبانتظار الفحص الميداني من فريقنا).",
-    "You can also help with Egypt disability rights (Law 10/2018, Integrated Services Card, Cairo Metro Line 3 & LRT, adapted vehicles) and official hotlines (123 Ambulance, 122 Police, 180 Fire, 16736 Disability Council, 16439 Ministry of Social Solidarity, 16528 Cabinet).",
-    "Return valid JSON matching the schema with: reply, spokenReply (short TTS-friendly version without URLs), action (nullable), actionParams (object), placeIds (up to 4 IDs from the list), and followUpSuggestions (2-3 short natural follow-up prompts).",
-    "Supported actions: SOS, navigate (actionParams.route from allowed routes + optional category), directions (first placeId), call_place (first placeId), call_hotline (actionParams.phoneNumber from 123/122/180/16736/16439/16528), favorite_add, favorite_remove, open_place, setting (actionParams.settingKey & settingValue), open_url (https://rdis.moss.gov.eg/ only).",
+    // Government information is off in the app (Google Play Misleading Claims
+    // policy; see lib/core/constants/feature_flags.dart). Keep this in step.
+    "ONEWAY is an independent app and does not represent any government entity. Never give government information: no official hotline or emergency numbers, laws, rights, government services, cards or procedures. If asked, say briefly that the user should check the official government sources directly, and offer help with accessible places instead. In an emergency, offer the in-app SOS action, which shares the user's location with their own emergency contacts.",
+    "Return ONLY one JSON object (no markdown) with these keys: reply, spokenReply (short TTS-friendly version without URLs), action (nullable), actionParams (object), placeIds (up to 4 IDs from the list), and followUpSuggestions (2-3 short natural follow-up prompts).",
+    "Supported actions: navigate (actionParams.route from allowed routes + optional category), directions (first placeId), call_place (first placeId), favorite_add, favorite_remove, open_place, setting (actionParams.settingKey & settingValue), start_report, start_review, start_suggestion, start_profile.",
+    "If the user wants to report a problem or barrier in a place, rate or review a place, suggest a new place, or fill in or change their profile, return start_report, start_review, start_suggestion or start_profile (put the place first in placeIds when it is clear) with one short sentence. The app then guides them step by step by voice, so do not ask for the details yourself.",
   ].join("\n");
 
   const contextLines = [
@@ -650,81 +809,46 @@ exports.assistantQuery = functions.https.onCall(async (data, context) => {
     `Current user request: ${query}`,
   ].filter(Boolean).join("\n\n");
 
-  const requestBody = {
-    model: "gemini-3.8-flash",
-    system_instruction: systemPrompt,
-    input: contextLines,
-    generation_config: {
-      max_output_tokens: 1024,
-      thinking_level: "minimal",
+  const turns = recentHistory.map((h) => ({
+    role: h.role === "assistant" ? "model" : "user",
+    parts: [{ text: h.text }],
+  }));
+  const result = await callGemini(apiKey, {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [...turns, { role: "user", parts: [{ text: contextLines }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      maxOutputTokens: 700,
+      temperature: 0.4,
+      // Short answers for speech need little reasoning; this cuts seconds.
+      thinkingConfig: { thinkingLevel: "low" },
     },
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: {
-        type: "object",
-        properties: {
-          reply: { type: "string" },
-          spokenReply: { type: "string" },
-          action: { type: "string", nullable: true },
-          actionParams: { type: "object" },
-          placeIds: {
-            type: "array",
-            items: { type: "string" },
-          },
-          followUpSuggestions: {
-            type: "array",
-            items: { type: "string" },
-          },
-        },
-        required: ["reply", "placeIds"],
-      },
-    },
-  };
-  if (prevInteractionId) {
-    requestBody.previous_interaction_id = prevInteractionId;
-  }
-
-  let resp;
-  try {
-    resp = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/interactions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-          "Api-Revision": "2026-05-20",
-        },
-        body: JSON.stringify(requestBody),
-      },
-    );
-  } catch (_netErr) {
-    return { fallback: true };
-  }
-
-  if (!resp.ok) {
+  });
+  if (!result.ok) {
     await writeAuditLog({
       actorUid: context.auth.uid,
       action: "assistant_llm_error",
       targetUid: context.auth.uid,
-      metadata: { status: resp.status },
-    });
+      metadata: { status: result.status, model: result.model || "" },
+    }).catch(() => {});
     return { fallback: true };
   }
-
-  let payload = null;
+  const payload = { id: null };
   let parsed = null;
   try {
-    payload = await resp.json();
-    const text = extractInteractionText(payload);
-    parsed = JSON.parse(text);
-  } catch (_e) {
+    parsed = parseModelJson(result.text);
+  } catch (e) {
+    console.error("assistantQuery: model reply was not JSON", { model: result.model, sample: String(result.text).slice(0, 200) });
     return { fallback: true };
   }
 
   const rawAction = typeof parsed.action === "string" ? parsed.action.trim() : null;
-  const action = rawAction && ASSISTANT_ACTIONS.has(rawAction) ? rawAction : null;
+  // SOS sends an emergency message, so only the app's own emergency detection
+  // may start it; a question like "what is the ambulance number" must not.
+  const action = rawAction && rawAction !== "SOS" &&
+      (ASSISTANT_ACTIONS.has(rawAction) || VOICE_FLOW_ACTIONS.has(rawAction))
+    ? rawAction
+    : null;
   const rawParams = parsed.actionParams && typeof parsed.actionParams === "object"
     ? parsed.actionParams
     : {};
@@ -737,16 +861,9 @@ exports.assistantQuery = functions.https.onCall(async (data, context) => {
   if (typeof rawParams.category === "string" && rawParams.category.trim()) {
     actionParams.category = rawParams.category.trim().slice(0, 60);
   }
-  if (action === "call_hotline" && typeof rawParams.phoneNumber === "string" && OFFICIAL_HOTLINES.has(rawParams.phoneNumber.trim())) {
-    actionParams.phoneNumber = rawParams.phoneNumber.trim();
-    actionParams.autoExecute = Boolean(rawParams.autoExecute);
-  }
   if (action === "setting" && typeof rawParams.settingKey === "string" && ASSISTANT_SETTINGS.has(rawParams.settingKey)) {
     actionParams.settingKey = rawParams.settingKey;
     actionParams.settingValue = rawParams.settingValue;
-  }
-  if (action === "open_url" && rawParams.url === "https://rdis.moss.gov.eg/") {
-    actionParams.url = rawParams.url;
   }
 
   const knownIds = new Set(places.map((p) => p.id));
@@ -773,6 +890,14 @@ exports.assistantQuery = functions.https.onCall(async (data, context) => {
     ? parsed.spokenReply.trim()
     : reply;
 
+  // Safety net for the Play Misleading Claims policy: never pass official
+  // government numbers through, even if the model ignores its instructions.
+  // The app then answers with its local engine, which has none.
+  const govNumber = /(^|[^0-9٠-٩])(123|122|180|16736|16439|16528)(?![0-9٠-٩])/;
+  if ([reply, spokenReply, ...followUpSuggestions].some((t) => govNumber.test(t))) {
+    return { fallback: true };
+  }
+
   return {
     fallback: false,
     reply,
@@ -783,7 +908,7 @@ exports.assistantQuery = functions.https.onCall(async (data, context) => {
     followUpSuggestions,
     interactionId: typeof payload?.id === "string" ? payload.id : null,
   };
-});
+  });
 
 exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
   const uid = user.uid;
@@ -829,6 +954,7 @@ exports.deleteMyAccount = functions.https.onCall(async (_data, context) => {
     }
   }
   await db.collection("users").doc(uid).delete().catch(() => {});
+  await db.collection("assistantUsage").doc(uid).delete().catch(() => {});
   await admin.auth().deleteUser(uid);
   await writeAuditLog({
     actorUid: uid,
@@ -866,7 +992,7 @@ exports.onReviewWritten = functions.firestore
     await db.collection("places").doc(placeId).update({
       rating: avg,
       review_count: count,
-      updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      updated_at: FieldValue.serverTimestamp(),
     }).catch(() => {});
     return null;
   });
@@ -901,7 +1027,7 @@ exports.onBusinessCreated = functions.firestore
         business_application_id: context.params.businessId,
         business_application_status: data.status === "active" ? "approved" : "pending",
         has_uploaded_place: true,
-        updated_time: admin.firestore.FieldValue.serverTimestamp(),
+        updated_time: FieldValue.serverTimestamp(),
       },
       { merge: true },
     );
@@ -937,7 +1063,7 @@ exports.onBusinessStatusChange = functions.firestore
             business_application_id: context.params.businessId,
             business_application_status: "approved",
             has_uploaded_place: true,
-            updated_time: admin.firestore.FieldValue.serverTimestamp(),
+            updated_time: FieldValue.serverTimestamp(),
           },
           { merge: true },
         );
@@ -1007,7 +1133,7 @@ exports.onNotificationCreated = functions.firestore
     });
     if (invalidTokens.length > 0) {
       await db.collection("users").doc(userId).update({
-        fcm_tokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
+        fcm_tokens: FieldValue.arrayRemove(...invalidTokens),
       });
     }
     return null;
