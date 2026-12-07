@@ -1124,6 +1124,7 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     IconButton.filled(
+                      tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                       style: IconButton.styleFrom(
                         backgroundColor: Colors.black54,
                         foregroundColor: Colors.white,

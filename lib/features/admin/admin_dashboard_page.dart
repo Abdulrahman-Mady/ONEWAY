@@ -10,6 +10,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/core/constants/app_constants.dart';
 import '/features/admin/admin_alerts.dart';
+import '/features/admin/field_verification.dart';
 import '/features/admin/owner_place_merge.dart';
 import '/features/admin/pending_review_badge.dart';
 import '/features/discovery/places_repository.dart';
@@ -1095,6 +1096,7 @@ class _ReportsModerationTabState extends State<_ReportsModerationTab> {
                           ),
                         ),
                         IconButton(
+                          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () => Navigator.pop(sheetCtx),
                         ),
@@ -2114,9 +2116,11 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
         text: existing?.website ?? subWebsite);
     final descCtrl = TextEditingController(
         text: existing?.description ?? subDesc);
+    // Field verification is a switch; the optional notes are kept with it.
     final evidenceCtrl = TextEditingController(
-      text: existing?.verificationEvidence ?? '',
+      text: fieldVerificationNotes(existing?.verificationEvidence ?? ''),
     );
+    bool fieldVerified = existing?.hasVerificationEvidence() ?? false;
     final selectedAmenities = <String>{
       ...(existing?.amenities ?? subAmenities),
     };
@@ -2195,6 +2199,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                         ),
                       ),
                       IconButton(
+                        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(ctx),
                       ),
@@ -2628,29 +2633,47 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                     title: const Text('نشر المكان للمستخدمين'),
                     subtitle: Text(
                       verified
-                          ? 'سيظهر للمستخدمين بعلامة «بانتظار فحص ميداني» حتى تكتب إثبات الفحص بالأسفل.'
+                          ? 'سيظهر المكان للمستخدمين.'
                           : 'مسودة مخفية: لن يظهر المكان للمستخدمين.',
                       style: const TextStyle(fontSize: 12),
                     ),
                     value: verified,
                     activeTrackColor: Colors.green,
-                    onChanged: (v) => setModalState(() => verified = v),
+                    onChanged: (v) => setModalState(() {
+                      verified = v;
+                      if (!v) fieldVerified = false;
+                    }),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: evidenceCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'إثبات الفحص الميداني (اختياري)',
-                      helperText:
-                          'اتركه فارغاً حتى يتم الفحص أو يشترك المكان معنا. عند كتابته تظهر شارة «تم التحقق ميدانياً ✓».',
-                      helperMaxLines: 3,
-                      hintText:
-                          'مثال: فحص ميداني بواسطة فريق ONEWAY — المنحدر والمصعد يعملان بكفاءة',
-                      prefixIcon: Icon(Icons.verified_outlined),
-                      border: OutlineInputBorder(),
+                  SwitchListTile(
+                    key: const Key('field_verified_switch'),
+                    title: const Text('تم الفحص الميداني'),
+                    subtitle: Text(
+                      !verified
+                          ? 'انشر المكان أولاً لتفعيل شارة التحقق.'
+                          : fieldVerified
+                              ? 'يظهر للمستخدمين بشارة «تم التحقق ميدانياً ✓».'
+                              : 'يظهر بعلامة «بانتظار فحص ميداني». فعّله بعد زيارة المكان أو اشتراكه معنا.',
+                      style: const TextStyle(fontSize: 12),
                     ),
+                    value: verified && fieldVerified,
+                    activeTrackColor: Colors.green,
+                    onChanged: verified
+                        ? (v) => setModalState(() => fieldVerified = v)
+                        : null,
                   ),
+                  if (verified && fieldVerified) ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: evidenceCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'ملاحظات الفحص (اختياري)',
+                        hintText: 'مثال: المنحدر والمصعد يعملان بكفاءة',
+                        prefixIcon: Icon(Icons.edit_note_rounded),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2760,7 +2783,9 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                               parsedRating <= 5)
                           ? parsedRating
                           : null;
-                      final evidenceText = evidenceCtrl.text.trim();
+                      final evidenceText = (verified && fieldVerified)
+                          ? fieldVerificationEvidence(notes: evidenceCtrl.text)
+                          : '';
                       final payload = <String, dynamic>{
                         'name': nameCtrl.text.trim(),
                         'category': selectedCat,
@@ -3141,6 +3166,51 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                                             content:
                                                 Text('تعذر نشر المكان: $e')),
                                       );
+                                    }
+                                  },
+                                ),
+                              if (isPublished)
+                                OutlinedButton.icon(
+                                  key: ValueKey('field_verify_${place.reference.id}'),
+                                  icon: Icon(
+                                      isFieldVerified
+                                          ? Icons.remove_done_rounded
+                                          : Icons.verified_rounded,
+                                      size: 18,
+                                      color: isFieldVerified
+                                          ? theme.warning
+                                          : theme.success),
+                                  label: Text(
+                                      isFieldVerified
+                                          ? 'إلغاء التحقق الميداني'
+                                          : 'تأكيد الفحص الميداني',
+                                      style: TextStyle(
+                                          color: isFieldVerified
+                                              ? theme.warning
+                                              : theme.success)),
+                                  onPressed: () async {
+                                    final messenger =
+                                        ScaffoldMessenger.of(context);
+                                    try {
+                                      await place.reference.update({
+                                        'verification_evidence': isFieldVerified
+                                            ? ''
+                                            : fieldVerificationEvidence(),
+                                        'verified_by': currentUserEmail,
+                                        'last_verified_at':
+                                            FieldValue.serverTimestamp(),
+                                      });
+                                      PlacesRepository.instance
+                                          .invalidateCache();
+                                      messenger.showSnackBar(SnackBar(
+                                        content: Text(isFieldVerified
+                                            ? 'تم إلغاء التحقق الميداني لـ(${place.name}).'
+                                            : 'تم تأكيد الفحص الميداني لـ(${place.name}) ✓'),
+                                      ));
+                                    } catch (e) {
+                                      messenger.showSnackBar(SnackBar(
+                                          content: Text(
+                                              'تعذر تحديث التحقق الميداني: $e')));
                                     }
                                   },
                                 ),
@@ -3630,6 +3700,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                     ),
                   ),
                   IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => Navigator.pop(sheetCtx),
                   ),
@@ -4001,6 +4072,7 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                     ),
                   ),
                   IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => Navigator.pop(sheetCtx),
                   ),
@@ -4427,8 +4499,12 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
 
   Widget _buildSubmissionsList(FlutterFlowTheme theme) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      // Only suggestions still waiting for review: once approved the place
+      // lives under "الأماكن المنشورة", and rejected ones are done.
       stream: FirebaseFirestore.instance
           .collection('placeSubmissions')
+          .where('status',
+              whereIn: PendingReviewCounts.pendingSubmissionStatuses)
           .limit(80)
           .snapshots(),
       builder: (context, snapshot) {
@@ -4457,7 +4533,13 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
           });
         if (docs.isEmpty) {
           return const Center(
-            child: Text('لا توجد أماكن مقترحة من المستخدمين حتى الآن.'),
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'لا توجد اقتراحات بانتظار المراجعة. الاقتراحات المعتمدة تجدها في «الأماكن المنشورة».',
+                textAlign: TextAlign.center,
+              ),
+            ),
           );
         }
 
@@ -4884,6 +4966,7 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
                           ),
                         ),
                         IconButton(
+                          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                           icon: const Icon(Icons.close),
                           onPressed: () => Navigator.pop(ctx),
                         ),

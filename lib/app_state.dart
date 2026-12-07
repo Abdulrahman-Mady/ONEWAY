@@ -21,6 +21,10 @@ class FFAppState extends ChangeNotifier {
   static const _kLocaleCodeKey = 'oneway_locale_code';
   static const _kMobilityTypeKey = 'oneway_mobility_type';
   static const _kAccessNeedsKey = 'oneway_access_needs';
+  static const _kFloatingMicKey = 'oneway_floating_mic';
+  static const _kSimpleModeKey = 'oneway_simple_mode';
+  static const _kAssistantDialectKey = 'oneway_assistant_dialect';
+  static const _kVoiceTourDoneKey = 'oneway_voice_tour_done';
 
   SharedPreferences? _prefs;
 
@@ -36,6 +40,48 @@ class FFAppState extends ChangeNotifier {
     _mobilityType = _prefs?.getString(_kMobilityTypeKey) ?? '';
     _accessNeeds =
         List<String>.from(_prefs?.getStringList(_kAccessNeedsKey) ?? const []);
+    _floatingMicEnabled = _prefs?.getBool(_kFloatingMicKey) ?? true;
+    _simpleMode = _prefs?.getBool(_kSimpleModeKey) ?? false;
+    _assistantDialect =
+        _prefs?.getString(_kAssistantDialectKey) == 'msa' ? 'msa' : 'egyptian';
+    _voiceTourDone = _prefs?.getBool(_kVoiceTourDoneKey) ?? false;
+  }
+
+  /// Floating microphone on every screen: dictates into the focused text field,
+  /// or opens the voice assistant when no field is focused.
+  bool _floatingMicEnabled = true;
+  bool get floatingMicEnabled => _floatingMicEnabled;
+  Future<void> setFloatingMicEnabled(bool value) async {
+    _floatingMicEnabled = value;
+    notifyListeners();
+    await _prefs?.setBool(_kFloatingMicKey, value);
+  }
+
+  /// Simple mode: the home screen shows four large picture buttons only.
+  bool _simpleMode = false;
+  bool get simpleMode => _simpleMode;
+  Future<void> setSimpleMode(bool value) async {
+    _simpleMode = value;
+    notifyListeners();
+    await _prefs?.setBool(_kSimpleModeKey, value);
+  }
+
+  /// How the smart assistant talks: 'egyptian' (default) or 'msa'.
+  String _assistantDialect = 'egyptian';
+  String get assistantDialect => _assistantDialect;
+  Future<void> setAssistantDialect(String value) async {
+    _assistantDialect = value == 'msa' ? 'msa' : 'egyptian';
+    notifyListeners();
+    await _prefs?.setString(_kAssistantDialectKey, _assistantDialect);
+  }
+
+  /// Whether the spoken app tour already played once.
+  bool _voiceTourDone = false;
+  bool get voiceTourDone => _voiceTourDone;
+  Future<void> setVoiceTourDone(bool value) async {
+    _voiceTourDone = value;
+    notifyListeners();
+    await _prefs?.setBool(_kVoiceTourDoneKey, value);
   }
 
   /// Active app language ('ar' or 'en').

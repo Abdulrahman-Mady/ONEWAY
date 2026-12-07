@@ -764,6 +764,7 @@ class _ExploreMapWidgetState extends State<ExploreMapWidget>
                           ),
                         ),
                         IconButton(
+                          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                           icon: Icon(Icons.close_rounded,
                               color: theme.onSurfaceVariant, size: 20),
                           onPressed: _closeBottomSheet,

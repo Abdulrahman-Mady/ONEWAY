@@ -11,6 +11,7 @@ import '/backend/schema/notifications_record.dart';
 import '/backend/schema/places_record.dart';
 import '/backend/schema/structs/accessibility_features_struct.dart';
 import '/core/constants/app_constants.dart';
+import '/core/constants/feature_flags.dart';
 import '/core/utils/arabic_normalizer.dart';
 import '/features/accessibility/accessibility_score.dart';
 import '/features/admin/admin_dashboard_page.dart';
@@ -155,8 +156,9 @@ class OnewayAIEngine {
     }
 
     // 2. Official Egyptian Hotlines (123, 122, 180, 16736, 16439, 16528)
-    final hotlineResp =
-        EgyptKnowledgeBase.matchHotlineQuery(query, isEnglish: isEn);
+    final hotlineResp = FeatureFlags.governmentInfo
+        ? EgyptKnowledgeBase.matchHotlineQuery(query, isEnglish: isEn)
+        : null;
     if (hotlineResp != null) {
       activeSession.recordTurn(trimmed, hotlineResp);
       return hotlineResp;
@@ -178,7 +180,23 @@ class OnewayAIEngine {
       return userDataResp;
     }
 
-    // 5. Contextual & Direct Place Actions (directions, call, favorite,
+    // 5. Smart assistant first. Short explicit commands ("افتح الخريطة",
+    //    "ارجع") stay instant and offline; everything else is understood far
+    //    better by Gemini. When it is unreachable, over the daily cap, or not
+    //    configured, the local engine below answers as before.
+    if (!_isExplicitCommand(query)) {
+      final remoteFirst = await _tryRemoteAssistant(
+        trimmed,
+        activeSession,
+        isEn: isEn,
+      );
+      if (remoteFirst != null) {
+        activeSession.recordTurn(trimmed, remoteFirst);
+        return remoteFirst;
+      }
+    }
+
+    // 6. Contextual & Direct Place Actions (directions, call, favorite,
     //    place accessibility check, open details, compare places)
     final placeActionResp =
         await _matchPlaceAction(query, activeSession, isEn: isEn);
@@ -195,8 +213,9 @@ class OnewayAIEngine {
     }
 
     // 7. Egypt Accessibility Rights & Services Guide (offline knowledge base)
-    final guideResp =
-        EgyptKnowledgeBase.matchGuideQuestion(query, isEnglish: isEn);
+    final guideResp = FeatureFlags.governmentInfo
+        ? EgyptKnowledgeBase.matchGuideQuestion(query, isEnglish: isEn)
+        : null;
     if (guideResp != null) {
       activeSession.recordTurn(trimmed, guideResp);
       return guideResp;
@@ -207,17 +226,6 @@ class OnewayAIEngine {
     if (smallTalkResp != null) {
       activeSession.recordTurn(trimmed, smallTalkResp);
       return smallTalkResp;
-    }
-
-    // 9. Cloud Gemini 3.8 Flash Assistant (multi-turn, grounded in Firestore)
-    final remote = await _tryRemoteAssistant(
-      trimmed,
-      activeSession,
-      isEn: isEn,
-    );
-    if (remote != null) {
-      activeSession.recordTurn(trimmed, remote);
-      return remote;
     }
 
     // 10. Advanced Local GPS + Personalized Place Search & Fallback
@@ -267,8 +275,8 @@ class OnewayAIEngine {
       return AIResponse(
         intent: AIIntentType.generalInfo,
         replyText: isEn
-            ? 'We have not started yet! Ask me about accessible places, your rights, or app controls.'
-            : 'لم نبدأ المحادثة بعد. اسألني عن أي مكان مهيأ، أو تحكم بالتطبيق، أو حقوقك في مصر.',
+            ? 'We have not started yet! Ask me about accessible places or app controls.'
+            : 'لم نبدأ المحادثة بعد. اسألني عن أي مكان مهيأ، أو تحكم بالتطبيق.',
         isEnglish: isEn,
       );
     }
@@ -400,13 +408,14 @@ class OnewayAIEngine {
               phoneNumber: emergency.phone,
               iconName: 'phone',
             ),
-          const AssistantAction(
-            type: AssistantActionType.callPhone,
-            labelAr: 'اتصال بالإسعاف (123)',
-            labelEn: 'Call Ambulance (123)',
-            phoneNumber: '123',
-            iconName: 'phone',
-          ),
+          if (FeatureFlags.governmentInfo)
+            const AssistantAction(
+              type: AssistantActionType.callPhone,
+              labelAr: 'اتصال بالإسعاف (123)',
+              labelEn: 'Call Ambulance (123)',
+              phoneNumber: '123',
+              iconName: 'phone',
+            ),
           const AssistantAction(
             type: AssistantActionType.navigate,
             labelAr: 'إدارة جهات الطوارئ',
@@ -416,8 +425,8 @@ class OnewayAIEngine {
           ),
         ],
         followUpSuggestions: isEn
-            ? const ['Call Ambulance 123', 'Nearest hospital with ramp']
-            : const ['اتصل بالإسعاف 123', 'أقرب مستشفى فيها منحدر'],
+            ? const ['Nearest hospital with ramp', 'Open SOS Contacts']
+            : const ['أقرب مستشفى فيها منحدر', 'افتح شاشة الطوارئ'],
         isEnglish: isEn,
       );
     }
@@ -427,32 +436,34 @@ class OnewayAIEngine {
       replyText: '⚠️ ${emergency.message}',
       spokenText: emergency.message,
       emergencyResult: emergency,
-      quickActions: const [
-        AssistantAction(
+      quickActions: [
+        const AssistantAction(
           type: AssistantActionType.navigate,
           labelAr: 'إضافة جهة اتصال للطوارئ',
           labelEn: 'Add Emergency Contact',
           route: 'EmergencySOS',
           iconName: 'sos',
         ),
-        AssistantAction(
-          type: AssistantActionType.callPhone,
-          labelAr: 'اتصال بالإسعاف (123)',
-          labelEn: 'Call Ambulance (123)',
-          phoneNumber: '123',
-          iconName: 'phone',
-        ),
-        AssistantAction(
-          type: AssistantActionType.callPhone,
-          labelAr: 'شرطة النجدة (122)',
-          labelEn: 'Call Police (122)',
-          phoneNumber: '122',
-          iconName: 'phone',
-        ),
+        if (FeatureFlags.governmentInfo) ...const [
+          AssistantAction(
+            type: AssistantActionType.callPhone,
+            labelAr: 'اتصال بالإسعاف (123)',
+            labelEn: 'Call Ambulance (123)',
+            phoneNumber: '123',
+            iconName: 'phone',
+          ),
+          AssistantAction(
+            type: AssistantActionType.callPhone,
+            labelAr: 'شرطة النجدة (122)',
+            labelEn: 'Call Police (122)',
+            phoneNumber: '122',
+            iconName: 'phone',
+          ),
+        ],
       ],
       followUpSuggestions: isEn
-          ? const ['Open SOS Contacts', 'Call Ambulance 123']
-          : const ['افتح شاشة الطوارئ', 'اتصل بالإسعاف 123'],
+          ? const ['Open SOS Contacts', 'Nearest hospital with ramp']
+          : const ['افتح شاشة الطوارئ', 'أقرب مستشفى فيها منحدر'],
       isEnglish: isEn,
     );
   }
@@ -725,7 +736,7 @@ class OnewayAIEngine {
         followUpSuggestions: const [
           'أقرب مستشفى فيها منحدر',
           'افتح الخريطة التفاعلية',
-          'إيه حقوقي في قانون 10؟',
+          'افتح شاشة الطوارئ',
         ],
         isEnglish: false,
       );
@@ -1853,6 +1864,22 @@ class OnewayAIEngine {
   // ===========================================================================
   // 6. FULL APP NAVIGATION (18+ Routes + Category Deep-Linking + Go Back)
   // ===========================================================================
+  /// A short "open X" / "go back" style command that the local engine maps
+  /// to a screen instantly, without a round trip to the smart assistant.
+  @visibleForTesting
+  static bool isExplicitCommand(String query) => _isExplicitCommand(query);
+
+  static bool _isExplicitCommand(String query) {
+    final words = query.trim().split(RegExp(r'\s+'));
+    if (words.length > 5) return false;
+    const verbs = [
+      'افتح', 'افتحلي', 'اقفل', 'ارجع', 'رجوع', 'روح', 'روحني', 'وديني',
+      'ودني', 'اعرض', 'اعرضلي', 'شغل', 'طفي', 'كبر', 'صغر',
+      'open', 'close', 'go', 'show', 'back', 'turn', 'increase', 'decrease',
+    ];
+    return verbs.contains(words.first);
+  }
+
   static AIResponse? _matchAppNavigation(String query, {required bool isEn}) {
     bool any(List<String> words) => words.any(query.contains);
 
@@ -1970,7 +1997,7 @@ class OnewayAIEngine {
     }
 
     // Egypt Guide page explicitly requested
-    if (any([
+    if (FeatureFlags.governmentInfo && any([
       'افتح الدليل',
       'دليلك في مصر',
       'دليل مصر',
@@ -2201,22 +2228,22 @@ class OnewayAIEngine {
       return AIResponse(
         intent: AIIntentType.generalInfo,
         replyText: isEn
-            ? 'Welcome! I am the ONEWAY smart voice assistant. I can find accessible places near you, start directions, call places, adjust app settings (font, contrast, dark mode, language), answer Egypt disability rights questions, or trigger SOS. What would you like to do?'
-            : 'أهلاً بك في مساعد وان واي الذكي. يمكنني البحث عن أقرب الأماكن المهيأة، فتح الاتجاهات، الاتصال بالمكان، ضبط إعدادات التطبيق بالصوت، الإجابة عن حقوقك وبطاقة الخدمات المتكاملة، ومساعدتك في الطوارئ. كيف أساعدك الآن؟',
+            ? 'Welcome! I am the ONEWAY smart voice assistant. I can find accessible places near you, start directions, call places, adjust app settings (font, contrast, dark mode, language), or trigger SOS to your emergency contacts. What would you like to do?'
+            : 'أهلاً بك في مساعد وان واي الذكي. يمكنني البحث عن أقرب الأماكن المهيأة، فتح الاتجاهات، الاتصال بالمكان، ضبط إعدادات التطبيق بالصوت، ومساعدتك في الطوارئ بإرسال موقعك لمرافقك. كيف أساعدك الآن؟',
         spokenText: isEn
-            ? 'Welcome! I am the ONEWAY assistant. Ask me to find accessible places, navigate the app, change accessibility settings, or check your rights in Egypt.'
+            ? 'Welcome! I am the ONEWAY assistant. Ask me to find accessible places, navigate the app, or change accessibility settings.'
             : 'أهلاً بك في مساعد وان واي الذكي. يمكنك أن تطلب البحث عن مكان مهيأ، أو فتح أي صفحة، أو ضبط إعدادات التطبيق.',
         followUpSuggestions: isEn
             ? const [
                 'Nearest hospital with ramp',
                 'Increase font size',
-                'Integrated Services Card steps',
+                'Suggest a new place',
                 'What can you do?',
               ]
             : const [
                 'أقرب مستشفى فيها منحدر',
                 'كبّر الخط في التطبيق',
-                'خطوات بطاقة الخدمات المتكاملة',
+                'اقترح مكان جديد',
                 'تقدر تعمل إيه؟',
               ],
         isEnglish: isEn,
@@ -2258,7 +2285,6 @@ class OnewayAIEngine {
           '🎛️ التحكم الكامل بالتطبيق والإتاحة: «كبّر الخط»، «شغّل التباين العالي»، «الوضع الليلي»، «أنا بستخدم كرسي متحرك»، «خصص احتياجاتي»\n'
           '📂 بياناتك الشخصية وإجراءاتك: «اقرأ بياناتي»، «إيه في مفضلتي؟»، «أخبار بلاغاتي؟»، «اقترح مكان»، «أبلغ عن عائق»\n'
           '💬 الدعم الفني المباشر: «واتساب الدعم»، «ابعت إيميل للدعم»، «اتصل بالدعم»\n'
-          '🇪🇬 دليلك وحقوقك في مصر: بطاقة الخدمات المتكاملة، قانون 10 لسنة 2018، والخطوط الساخنة (123، 16736، 16439)\n'
           '🚨 الطوارئ: «اطلب استغاثة من مرافقي وابعث موقعي»';
       const en = 'I am the ONEWAY Smart Voice Assistant — you can operate the entire app by voice alone without typing:\n'
           '📍 GPS & Personalized Search: "Nearest hospital with ramp", "Compare the first two"\n'
@@ -2266,26 +2292,25 @@ class OnewayAIEngine {
           '🎛️ Voice App & Accessibility Controls: "Increase font size", "Enable high contrast", "Dark mode", "I use a wheelchair", "Personalize accessibility"\n'
           '📂 Personal Info & Actions: "Read my profile", "What are my favorites?", "Check my reports", "Suggest a place", "Report a barrier"\n'
           '💬 Direct Support: "WhatsApp support", "Email support", "Call support"\n'
-          '🇪🇬 Egypt Rights Guide & Hotlines: Integrated Services Card, Law 10/2018, Metro access, hotlines (123, 16736, 16439)\n'
           '🚨 Emergency SOS: "Trigger SOS and share my location"';
       return AIResponse(
         intent: AIIntentType.generalInfo,
         replyText: isEn ? en : ar,
         spokenText: isEn
-            ? 'I can search accessible places near you, start directions, call places, control font size, contrast, dark mode, and language, check your favorites and reports, answer Egypt disability rights questions, and trigger SOS.'
-            : 'أقدر أبحث لك عن أقرب الأماكن المجهزة، أفتح الاتجاهات وأتصل بالأماكن وأحفظها في المفضلة، أتحكم في حجم الخط والتباين والوضع الليلي واللغة، أقرأ مفضلتك وبلاغاتك، أجاوبك عن بطاقة الخدمات المتكاملة وحقوقك في مصر، وأطلق نداء استغاثة عند الطوارئ.',
+            ? 'I can search accessible places near you, start directions, call places, control font size, contrast, dark mode, and language, check your favorites and reports, and trigger SOS.'
+            : 'أقدر أبحث لك عن أقرب الأماكن المجهزة، أفتح الاتجاهات وأتصل بالأماكن وأحفظها في المفضلة، أتحكم في حجم الخط والتباين والوضع الليلي واللغة، أقرأ مفضلتك وبلاغاتك، وأطلق نداء استغاثة عند الطوارئ.',
         followUpSuggestions: isEn
             ? const [
                 'Nearest hospital with ramp',
                 'Enable high contrast',
                 'What are my favorites?',
-                'Official Egyptian hotlines',
+                'Suggest a new place',
               ]
             : const [
                 'أقرب مستشفى فيها منحدر',
                 'شغّل التباين العالي',
                 'إيه في مفضلتي؟',
-                'اعرض كل الأرقام الرسمية',
+                'اقترح مكان جديد',
               ],
         isEnglish: isEn,
       );
@@ -2384,6 +2409,7 @@ class OnewayAIEngine {
         'query': rawQuery,
         'locale': isEn ? 'en' : 'ar',
         'mobilityType': session.mobilityType ?? '',
+        'dialect': session.dialect,
         'history': session.history.take(8).toList(),
         'lastPlaceIds': session.lastPlaces.map((p) => p.reference.id).toList(),
         if (session.lastInteractionId != null)
@@ -2401,7 +2427,7 @@ class OnewayAIEngine {
       } else {
         final callable = FirebaseFunctions.instance.httpsCallable(
           'assistantQuery',
-          options: HttpsCallableOptions(timeout: const Duration(seconds: 12)),
+          options: HttpsCallableOptions(timeout: const Duration(seconds: 25)),
         );
         final res = await callable.call(payload);
         if (res.data is Map) {
@@ -2416,9 +2442,9 @@ class OnewayAIEngine {
           ? Map<String, dynamic>.from(data['actionParams'] as Map)
           : const <String, dynamic>{};
 
-      if (actionName == 'SOS') {
-        return await _handleSos(isEn: isEn);
-      }
+      // SOS is never started from the smart assistant: a question such as
+      // "what is the ambulance number" must not send an emergency message.
+      // Real emergencies are caught by the local SOS detection first.
 
       final placeIds =
           (data['placeIds'] as List?)?.whereType<String>().toList() ??
@@ -2506,6 +2532,7 @@ class OnewayAIEngine {
       case AssistantActionType.callPhone:
       case AssistantActionType.toggleFavorite:
       case AssistantActionType.openReport:
+      case AssistantActionType.startVoiceFlow:
         return AIIntentType.placeAction;
       case AssistantActionType.openPlace:
         return AIIntentType.placeDetails;
@@ -2661,6 +2688,19 @@ class OnewayAIEngine {
           labelEn: 'Open Link',
           url: url,
           iconName: 'link',
+        );
+      case 'start_report':
+      case 'start_review':
+      case 'start_suggestion':
+      case 'start_profile':
+        return AssistantAction(
+          type: AssistantActionType.startVoiceFlow,
+          labelAr: 'ابدأ بالصوت',
+          labelEn: 'Start by voice',
+          settingKey: actionName.substring('start_'.length),
+          place: resolvedPlaces.isNotEmpty ? resolvedPlaces.first : null,
+          autoExecute: true,
+          iconName: 'mic',
         );
       default:
         return null;
@@ -2969,7 +3009,7 @@ class OnewayAIEngine {
             : 'أهلاً بك! أنا مساعد ONEWAY الذكي. يمكنك أن تطلب مني بالصوت أو الكتابة:\n'
                 '• «أقرب مستشفى فيها منحدر»\n'
                 '• «كبّر الخط» أو «شغّل الوضع الليلي»\n'
-                '• «خطوات بطاقة الخدمات المتكاملة»\n'
+                '• «أبلغ عن عائق في مكان»\n'
                 '• «اطلب استغاثة من مرافقي وابعث موقعي»',
         isEnglish: isEn,
       );

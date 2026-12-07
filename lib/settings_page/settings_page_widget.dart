@@ -1,3 +1,4 @@
+import '/features/voice/voice_tour.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -97,13 +98,13 @@ class _SettingsPageWidgetState extends State<SettingsPageWidget> {
         icon: Icons.emergency_outlined,
         title: S.t(
           context,
-          'أرقام الطوارئ الرسمية في مصر',
-          'Official Emergency Numbers in Egypt',
+          'ميزة الطوارئ (SOS)',
+          'Emergency SOS',
         ),
         content: S.t(
           context,
-          'يوفر قسم الطوارئ اتصالاً مباشراً بأرقام الطوارئ الرسمية (الإسعاف 123، الشرطة 122، الحماية المدنية 180، المجلس القومي 15044) ومشاركة موقعك الجغرافي الحقيقي مع مرافقك.',
-          'Quick-dial official Egyptian hotlines (Ambulance 123, Police 122, Civil Defense 180, NCDA 15044) and share your live GPS location with trusted companions.',
+          'يرسل قسم الطوارئ موقعك الجغرافي الحقيقي لمرافقك أو جهات اتصال الطوارئ عبر واتساب أو الرسائل النصية، ويعرض أقرب المستشفيات على الخريطة.',
+          'The SOS section sends your live GPS location to your trusted companions by WhatsApp or SMS and shows the nearest hospitals on the map.',
         ),
       ),
     ];
@@ -696,6 +697,64 @@ class _SettingsPageWidgetState extends State<SettingsPageWidget> {
                         onChanged: (v) => appState.setVoiceFeedbackEnabled(v),
                         theme: theme,
                       ),
+                    ),
+                    Divider(height: 1, color: theme.divider, indent: 16, endIndent: 16),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: _SettingsToggle(
+                        label: S.t(
+                          context,
+                          'زرار المايك في كل الشاشات (اتكلم بدل الكتابة)',
+                          'Microphone on every screen (speak instead of typing)',
+                        ),
+                        icon: Icons.mic_rounded,
+                        iconColor: theme.primary,
+                        value: appState.floatingMicEnabled,
+                        onChanged: (v) => appState.setFloatingMicEnabled(v),
+                        theme: theme,
+                      ),
+                    ),
+                    Divider(height: 1, color: theme.divider, indent: 16, endIndent: 16),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: _SettingsToggle(
+                        label: S.t(
+                          context,
+                          'الوضع البسيط (أزرار كبيرة بس)',
+                          'Simple mode (large buttons only)',
+                        ),
+                        icon: Icons.touch_app_rounded,
+                        iconColor: theme.secondary,
+                        value: appState.simpleMode,
+                        onChanged: (v) => appState.setSimpleMode(v),
+                        theme: theme,
+                      ),
+                    ),
+                    Divider(height: 1, color: theme.divider, indent: 16, endIndent: 16),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: _SettingsToggle(
+                        label: S.t(
+                          context,
+                          'المساعد يتكلم بالعامية المصرية',
+                          'Assistant speaks Egyptian Arabic',
+                        ),
+                        icon: Icons.record_voice_over_rounded,
+                        iconColor: theme.tertiaryDark,
+                        value: appState.assistantDialect == 'egyptian',
+                        onChanged: (v) =>
+                            appState.setAssistantDialect(v ? 'egyptian' : 'msa'),
+                        theme: theme,
+                      ),
+                    ),
+                    Divider(height: 1, color: theme.divider, indent: 16, endIndent: 16),
+                    _SettingsNavRow(
+                      label: S.t(context, 'اسمع شرح التطبيق بالصوت',
+                          'Listen to the app tour'),
+                      icon: Icons.hearing_rounded,
+                      iconColor: theme.primary,
+                      onTap: () => VoiceTour.play(),
+                      theme: theme,
                     ),
                     Divider(height: 1, color: theme.divider, indent: 16, endIndent: 16),
                     Padding(

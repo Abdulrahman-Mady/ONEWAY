@@ -1,4 +1,8 @@
+import 'package:provider/provider.dart';
+import '/features/voice/simple_home_view.dart';
+import '/features/voice/voice_tour.dart';
 import '/auth/firebase_auth/auth_util.dart';
+import '/core/constants/feature_flags.dart';
 import '/backend/schema/places_record.dart';
 import '/features/discovery/nearby_place_card.dart';
 import '/features/discovery/places_repository.dart';
@@ -77,6 +81,10 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
     HomeTourController.instance.replayNonce.addListener(_onReplayTourRequested);
     _checkVerificationStatus();
     _nearbyPlacesFuture = _loadNearbyPlaces();
+    // First visit: a short spoken tour for people who cannot read the screen.
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) VoiceTour.playOnceIfNew();
+    });
   }
 
   void _onReplayTourRequested() {
@@ -146,11 +154,11 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
           icon: Icons.emergency_rounded,
           highlightRadius: 20,
           titleAr: 'الطوارئ السريعة (SOS)',
-          titleEn: 'Emergency SOS & Hotlines',
+          titleEn: 'Emergency SOS',
           descriptionAr:
-              'اتصال مباشر بأرقام الطوارئ الرسمية في مصر (الإسعاف 123، الشرطة 122، المجلس القومي 15044) مع إرسال موقعك الجغرافي لمرافقك بضغطة واحدة.',
+              'أرسل موقعك الجغرافي لمرافقك أو جهات اتصال الطوارئ بضغطة واحدة، واعثر على أقرب المستشفيات.',
           descriptionEn:
-              'Instant access to official Egyptian emergency hotlines and 1-tap GPS location sharing with your trusted companion.',
+              '1-tap GPS location sharing with your trusted companions, plus the nearest hospitals.',
         ),
         SpotlightTourStep(
           id: 'bottom_nav',
@@ -243,6 +251,9 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
+    if (context.select<FFAppState, bool>((s) => s.simpleMode)) {
+      return const SimpleHomeView();
+    }
 
     return Stack(
       children: [
@@ -291,7 +302,8 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
                               const SizedBox(height: 24),
                               _buildNearbyPlacesSection(theme),
                               const SizedBox(height: 20),
-                              _buildEgyptGuideCard(theme),
+                              if (FeatureFlags.governmentInfo)
+                                _buildEgyptGuideCard(theme),
                               const SizedBox(height: 20),
                               _buildCommunityCTA(theme),
                               const SizedBox(height: 20),

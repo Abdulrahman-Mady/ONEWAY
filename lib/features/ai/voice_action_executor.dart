@@ -54,6 +54,10 @@ class VoiceActionExecutor {
         onClearConversation?.call();
         return const ActionExecutionResult(success: true);
 
+      // The assistant screen runs guided flows itself.
+      case AssistantActionType.startVoiceFlow:
+        return const ActionExecutionResult(success: true);
+
       case AssistantActionType.goBack:
         if (context.mounted) {
           context.safePop();

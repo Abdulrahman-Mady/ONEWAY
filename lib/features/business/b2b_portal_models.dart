@@ -317,13 +317,13 @@ class B2bPlanSpec {
       featuresAr: [
         'زيارة ميدانية شاملة من مهندس إتاحة معتمد',
         'قياس ميل المنحدرات وعرض الأبواب والمصاعد والحمامات',
-        'تقرير هندسي معتمد بتوصيات التحسين وتوافق قانون 10/2018',
-        'توثيق الأدلة الميدانية (verification_evidence) ومنح الشارة عند الاجتياز',
+        'تقرير هندسي بتوصيات تحسين الإتاحة',
+        'منح شارة «تم التحقق ميدانياً» عند الاجتياز',
       ],
       featuresEn: [
         'On-site inspection by certified accessibility engineers',
         'Measured ramp slopes, door widths, elevators & restrooms',
-        'Law 10/2018 architectural compliance & upgrade report',
+        'Accessibility improvement report',
         'Verified badge & published field evidence upon passing',
       ],
       grantsBadgeOnPayment: false,

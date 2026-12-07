@@ -137,6 +137,7 @@ class _RegistrationStep3WidgetState extends State<RegistrationStep3Widget>
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: IconButton(
+                            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                             onPressed: () => context.safePop(),
                             icon: Icon(
                               Icons.arrow_forward_rounded,

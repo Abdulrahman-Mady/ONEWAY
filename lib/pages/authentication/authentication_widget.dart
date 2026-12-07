@@ -386,6 +386,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                 isCreateMode ? TextInputAction.next : TextInputAction.done,
             prefixIcon: Icons.lock_outline_rounded,
             suffixIcon: IconButton(
+              tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
               icon: Icon(
                 _model.passwordInputVisibility
                     ? Icons.visibility_outlined
@@ -424,6 +425,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
               textInputAction: TextInputAction.next,
               prefixIcon: Icons.lock_outline_rounded,
               suffixIcon: IconButton(
+                tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
                 icon: Icon(
                   _confirmPasswordVisible
                       ? Icons.visibility_outlined

@@ -1,3 +1,4 @@
+import '/core/constants/feature_flags.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -263,6 +264,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => const SuggestPlacePage(),
           requireAuth: true,
         ),
+        if (FeatureFlags.governmentInfo)
         FFRoute(
           name: EgyptGuidePage.routeName,
           path: EgyptGuidePage.routePath,

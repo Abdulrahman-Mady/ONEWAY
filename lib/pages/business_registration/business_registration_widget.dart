@@ -1504,6 +1504,7 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
                 prefixIcon: Icon(Icons.lock_outline_rounded,
                     color: theme.primary, size: 22),
                 suffixIcon: IconButton(
+                  tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
                   icon: Icon(
                     _ownerPasswordVisible
                         ? Icons.visibility_outlined
@@ -1536,6 +1537,7 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
                   prefixIcon: Icon(Icons.lock_outline_rounded,
                       color: theme.primary, size: 22),
                   suffixIcon: IconButton(
+                    tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
                     icon: Icon(
                       _ownerConfirmPasswordVisible
                           ? Icons.visibility_outlined

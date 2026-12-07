@@ -29,6 +29,11 @@ enum AssistantActionType {
   openUrl,
   changeSetting,
   clearConversation,
+
+  /// Starts a guided voice flow; [AssistantAction.settingKey] names it
+  /// (report, review, suggestion, profile) and [AssistantAction.place] may
+  /// carry the place it is about.
+  startVoiceFlow,
 }
 
 /// Structured, executable action returned by either the local NLU engine or
@@ -197,6 +202,7 @@ class AssistantSession {
     this.userLng,
     this.ttsRate = 0.45,
     this.conversationMode = false,
+    this.dialect = 'egyptian',
   });
 
   String localeCode;
@@ -205,6 +211,9 @@ class AssistantSession {
   double? userLng;
   double ttsRate;
   bool conversationMode;
+
+  /// How the smart assistant should talk: 'egyptian' or 'msa'.
+  String dialect;
 
   /// Last Gemini Interactions API turn ID (when cloud mode is active).
   String? lastInteractionId;

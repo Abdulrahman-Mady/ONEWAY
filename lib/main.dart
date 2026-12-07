@@ -25,6 +25,11 @@ import 'flutter_flow/flutter_flow_theme.dart';
 import 'flutter_flow/flutter_flow_util.dart';
 import 'notifications_page/notifications_page_widget.dart';
 import 'widgets/offline_status_banner.dart';
+import 'features/voice/global_voice_button.dart';
+import 'pages/voice_assistant_interface/voice_assistant_interface_widget.dart'
+    show VoiceAssistantInterfaceWidget;
+import 'pages/splash_onboarding/splash_onboarding_widget.dart'
+    show SplashOnboardingWidget;
 
 /// Runs one startup step without ever letting it block or crash launch.
 ///
@@ -501,9 +506,27 @@ class MyAppState extends State<MyApp> {
               // MaterialLocalizations. Remove once they migrate.
               // ignore: deprecated_member_use
               child: MaterialUiCompatibilityBridge(
-                child: OfflineStatusOverlay(
-                  isEnglish: appState.isEnglish,
-                  child: child!,
+                child: GlobalVoiceButton(
+                  routeListenable: _router.routerDelegate,
+                  currentPath: () {
+                    try {
+                      return getRoute();
+                    } catch (_) {
+                      return '';
+                    }
+                  },
+                  hiddenPaths: {
+                    '/',
+                    '',
+                    SplashOnboardingWidget.routePath,
+                    VoiceAssistantInterfaceWidget.routePath,
+                  },
+                  onOpenAssistant: () => _router
+                      .pushNamed(VoiceAssistantInterfaceWidget.routeName),
+                  child: OfflineStatusOverlay(
+                    isEnglish: appState.isEnglish,
+                    child: child!,
+                  ),
                 ),
               ),
             ),

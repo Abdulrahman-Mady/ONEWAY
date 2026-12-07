@@ -1,3 +1,4 @@
+import '/core/constants/feature_flags.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -15,6 +17,9 @@ import '/core/utils/a11y_utils.dart';
 import '/features/accessibility/accessibility_score.dart';
 import '/features/ai/oneway_ai_engine.dart';
 import '/features/ai/voice_action_executor.dart';
+import '/backend/schema/places_record.dart';
+import '/features/voice/voice_flow_backend.dart';
+import '/features/voice/voice_flows.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/widgets/responsive_layout.dart';
@@ -39,6 +44,10 @@ class VoiceAssistantInterfaceWidget extends StatefulWidget {
   /// Allows widget tests to render cleanly without firing platform TTS/STT channels.
   final bool enableAutoGreeting;
   final bool enableSpeechInit;
+
+  /// Where guided voice flows save their work; tests swap in a fake.
+  static VoiceFlowBackend Function() voiceFlowBackendFactory =
+      FirebaseVoiceFlowBackend.new;
 
   static String routeName = 'VoiceAssistantInterface';
   static String routePath = '/assistant';
@@ -65,6 +74,11 @@ class _VoiceAssistantInterfaceWidgetState
   final List<ConversationTurn> _turns = [];
 
   bool _speechAvailable = false;
+  // speech_to_text is a process-wide singleton: initialize() only installs
+  // listeners the first time, and the floating mic swaps them while it
+  // dictates. Keep ours and re-install them before every listen.
+  stt.SpeechErrorListener? _speechErrorHandler;
+  stt.SpeechStatusListener? _speechStatusHandler;
   bool _isListening = false;
   bool _isProcessing = false;
   bool _isSpeaking = false;
@@ -75,6 +89,14 @@ class _VoiceAssistantInterfaceWidgetState
   double _soundLevel = 0.0;
   String _liveTranscript = '';
   int _turnCounter = 0;
+
+  // Guided voice flow in progress (report, review, suggestion, profile).
+  VoiceFlow? _flow;
+  VoiceFlowBackend? _flowBackendInstance;
+  VoiceFlowBackend get _flowBackend => _flowBackendInstance ??=
+      VoiceAssistantInterfaceWidget.voiceFlowBackendFactory();
+  bool get _flowActive => _flow?.isActive == true;
+  DateTime? _lastTapChoicesAt;
   Timer? _resumeListenTimer;
   Timer? _speechEndTimer;
   bool _queryDispatchedForListen = false;
@@ -180,7 +202,7 @@ class _VoiceAssistantInterfaceWidgetState
     _cancelPendingResume();
     if (!mounted ||
         _micManuallyDisabled ||
-        !_conversationMode ||
+        !(_conversationMode || _flowActive) ||
         !_speechAvailable ||
         _isListening ||
         _isProcessing ||
@@ -190,7 +212,7 @@ class _VoiceAssistantInterfaceWidgetState
     _resumeListenTimer = Timer(const Duration(milliseconds: 450), () {
       if (!mounted ||
           _micManuallyDisabled ||
-          !_conversationMode ||
+          !(_conversationMode || _flowActive) ||
           _isListening ||
           _isProcessing ||
           _isSpeaking ||
@@ -264,7 +286,7 @@ class _VoiceAssistantInterfaceWidgetState
   Future<void> _initSpeech() async {
     try {
       _speechAvailable = await _speech.initialize(
-        onError: (val) {
+        onError: _speechErrorHandler = (val) {
           debugPrint('Speech error: ${val.errorMsg} (permanent=${val.permanent})');
           _cancelPendingResume();
           final captured = _liveTranscript.trim();
@@ -299,9 +321,10 @@ class _VoiceAssistantInterfaceWidgetState
               _isListening = false;
               _soundLevel = 0.0;
             });
+            _offerTapChoices();
           }
         },
-        onStatus: (val) {
+        onStatus: _speechStatusHandler = (val) {
           if (val == 'done' || val == 'notListening') {
             if (_startingListen) return;
             if (mounted && _isListening) {
@@ -335,6 +358,7 @@ class _VoiceAssistantInterfaceWidgetState
           }
         },
       );
+      _installSpeechListeners();
       if (_speechAvailable) {
         await _resolveInstalledSttLocales();
       }
@@ -583,6 +607,13 @@ class _VoiceAssistantInterfaceWidgetState
     _scrollToBottom();
 
     try {
+      final flowReply = await _voiceFlowTurn(query);
+      if (flowReply != null) {
+        if (mounted) await _presentFlowReply(flowReply);
+        return;
+      }
+
+      _session.dialect = FFAppState().assistantDialect;
       final response = await OnewayAIEngine.processQuery(
         null,
         query,
@@ -590,16 +621,22 @@ class _VoiceAssistantInterfaceWidgetState
       );
       if (!mounted) return;
 
+      // A guided flow speaks its own first question; showing the smart
+      // assistant's lead-in as well would ask the same thing twice.
+      final startsFlow =
+          response.primaryAction?.type == AssistantActionType.startVoiceFlow;
       setState(() {
         _isProcessing = false;
-        _turns.add(
-          ConversationTurn(
-            id: 'a_${++_turnCounter}',
-            isUser: false,
-            text: response.replyText,
-            response: response,
-          ),
-        );
+        if (!startsFlow) {
+          _turns.add(
+            ConversationTurn(
+              id: 'a_${++_turnCounter}',
+              isUser: false,
+              text: response.replyText,
+              response: response,
+            ),
+          );
+        }
       });
       _scrollToBottom();
 
@@ -613,6 +650,15 @@ class _VoiceAssistantInterfaceWidgetState
 
       // Execute auto-action if present
       final action = response.primaryAction;
+      if (action != null && action.type == AssistantActionType.startVoiceFlow) {
+        final kind = VoiceFlowKind.values
+            .where((k) => k.name == action.settingKey)
+            .firstOrNull;
+        if (kind != null) {
+          await _presentFlowReply(_startFlow(kind, place: action.place));
+          return;
+        }
+      }
       if (action != null && action.autoExecute) {
         if (action.type == AssistantActionType.navigate ||
             action.type == AssistantActionType.goBack ||
@@ -673,6 +719,153 @@ class _VoiceAssistantInterfaceWidgetState
       });
       _scrollToBottom();
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Guided voice flows
+  // ---------------------------------------------------------------------------
+
+  Future<VoiceFlowReply?> _voiceFlowTurn(String query) async {
+    if (_flowActive) return _flow!.answer(query);
+    final kind = VoiceFlow.detectStart(query);
+    if (kind == null) return null;
+    final focused = _session.lastFocusedPlace;
+    return _startFlow(
+      kind,
+      place: kind == VoiceFlowKind.report || kind == VoiceFlowKind.review
+          ? focused
+          : null,
+      firstUtterance: query,
+    );
+  }
+
+  VoiceFlowReply _startFlow(
+    VoiceFlowKind kind, {
+    PlacesRecord? place,
+    String firstUtterance = '',
+  }) {
+    _flow = VoiceFlow(kind, _flowBackend, english: _isEn);
+    return _flow!.start(
+      place: place == null
+          ? null
+          : VoiceFlowPlace(
+              id: place.reference.id,
+              name: place.name,
+              businessId: place.businessId,
+              lat: place.location?.latitude,
+              lng: place.location?.longitude,
+            ),
+      firstUtterance: firstUtterance,
+    );
+  }
+
+  Future<void> _presentFlowReply(VoiceFlowReply reply) async {
+    setState(() {
+      _isProcessing = false;
+      if (reply.text.isNotEmpty) {
+        _turns.add(
+          ConversationTurn(
+            id: 'f_${++_turnCounter}',
+            isUser: false,
+            text: reply.text,
+            response: AIResponse(
+              intent: AIIntentType.placeAction,
+              replyText: reply.text,
+              followUpSuggestions: reply.choices,
+              source: 'flow',
+              isEnglish: _isEn,
+            ),
+          ),
+        );
+      }
+    });
+    _scrollToBottom();
+    if (reply.submitted) HapticFeedback.heavyImpact();
+
+    if (reply.text.isNotEmpty) {
+      if (!_voiceMuted) {
+        _speak(reply.text, isEnglish: _isEn);
+      } else {
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          reply.text,
+          _isEn ? TextDirection.ltr : TextDirection.rtl,
+        );
+      }
+    }
+
+    if (reply.needsPhoto) {
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      await _stopSpeaking();
+      Uint8List? bytes;
+      try {
+        final picked = await ImagePicker().pickImage(
+          source: ImageSource.camera,
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
+        bytes = await picked?.readAsBytes();
+      } catch (_) {
+        bytes = null;
+      }
+      if (!mounted || !_flowActive) return;
+      await _presentFlowReply(_flow!.photo(bytes));
+      return;
+    }
+
+    final route = reply.handoffRoute;
+    if (route != null) {
+      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+        if (mounted) context.pushNamed(route);
+      });
+    }
+  }
+
+  /// When the microphone heard nothing, offer the main tasks as big buttons
+  /// so people who cannot speak clearly can still tap their way through.
+  void _offerTapChoices() {
+    if (!mounted || _isProcessing || _micManuallyDisabled) return;
+    final now = DateTime.now();
+    if (_lastTapChoicesAt != null &&
+        now.difference(_lastTapChoicesAt!) < const Duration(seconds: 30)) {
+      return;
+    }
+    _lastTapChoicesAt = now;
+    if (_flowActive) {
+      final last = _turns.isNotEmpty ? _turns.last.response : null;
+      if (last != null && last.followUpSuggestions.isNotEmpty) return;
+    }
+    final text = _isEn
+        ? "I didn't hear you. Tap one of these, or tap the mic and try again:"
+        : 'مسمعتكش. دوس على واحدة من دول، أو دوس المايك وجرب تاني:';
+    setState(() {
+      _turns.add(
+        ConversationTurn(
+          id: 'c_${++_turnCounter}',
+          isUser: false,
+          text: text,
+          response: AIResponse(
+            intent: AIIntentType.generalInfo,
+            replyText: text,
+            followUpSuggestions: _isEn
+                ? const [
+                    'Accessible places near me',
+                    'I want to report a problem',
+                    'I want to rate a place',
+                    'Emergency SOS',
+                  ]
+                : const [
+                    'أماكن مجهزة قريبة مني',
+                    'عايز أبلغ عن مشكلة',
+                    'عايز أقيم مكان',
+                    'طوارئ',
+                  ],
+            isEnglish: _isEn,
+          ),
+        ),
+      );
+    });
+    _scrollToBottom();
   }
 
   Future<void> _runAction(AssistantAction action) async {
@@ -737,11 +930,17 @@ class _VoiceAssistantInterfaceWidgetState
     }
   }
 
+  void _installSpeechListeners() {
+    _speech.errorListener = _speechErrorHandler;
+    _speech.statusListener = _speechStatusHandler;
+  }
+
   Future<void> _startListening({
     bool userInitiated = true,
     bool isAutoRetry = false,
   }) async {
     if (_startingListen && !isAutoRetry) return;
+    _installSpeechListeners();
     _startingListen = true;
     _speechRequestEpoch++;
     _cancelPendingResume();
@@ -1029,6 +1228,7 @@ class _VoiceAssistantInterfaceWidgetState
           ),
         ],
       ),
+      if (FeatureFlags.governmentInfo)
       (
         title: isEn ? 'Egypt Rights & Official Hotlines' : 'دليلك وحقوقك والأرقام الرسمية في مصر',
         icon: Icons.gavel_rounded,
@@ -1283,6 +1483,7 @@ class _VoiceAssistantInterfaceWidgetState
         label: isEn ? 'Open map' : 'افتح الخريطة',
         query: isEn ? 'Open map' : 'افتح الخريطة',
       ),
+      if (FeatureFlags.governmentInfo)
       (
         label: isEn ? 'Rights & guide' : 'دليلك وحقوقك',
         query: isEn

@@ -1,6 +1,7 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/components/button/button_widget.dart';
 import '/core/constants/app_constants.dart';
+import '/core/constants/feature_flags.dart';
 import '/core/constants/profile_options.dart';
 import '/features/admin/admin_dashboard_page.dart';
 import '/features/guide/egypt_guide_page.dart';
@@ -360,15 +361,17 @@ class _UserProfileWidgetState extends State<UserProfileWidget> {
                           context.pushNamed(SuggestPlacePage.routeName),
                       theme: theme,
                     ),
-                    const SizedBox(height: 12),
-                    _ProfileActionButton(
-                      label: S.t(context, 'دليلك في مصر (بطاقة الخدمات وحقوقك)',
-                          'Egypt Access Guide & Rights'),
-                      icon: Icons.menu_book_rounded,
-                      onPressed: () =>
-                          context.pushNamed(EgyptGuidePage.routeName),
-                      theme: theme,
-                    ),
+                    if (FeatureFlags.governmentInfo) ...[
+                      const SizedBox(height: 12),
+                      _ProfileActionButton(
+                        label: S.t(context, 'دليلك في مصر (بطاقة الخدمات وحقوقك)',
+                            'Egypt Access Guide & Rights'),
+                        icon: Icons.menu_book_rounded,
+                        onPressed: () =>
+                            context.pushNamed(EgyptGuidePage.routeName),
+                        theme: theme,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     _ProfileActionButton(
                       label: S.t(context, 'الإشعارات', 'Notifications'),

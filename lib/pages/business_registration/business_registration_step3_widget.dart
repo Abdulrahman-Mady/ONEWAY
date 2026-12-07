@@ -115,6 +115,7 @@ class _BusinessRegistrationStep3WidgetState extends State<BusinessRegistrationSt
                           Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: IconButton(
+                              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                               onPressed: widget.onPrevious?.call ?? () => context.safePop(),
                               icon: Icon(
                                 Icons.arrow_forward_rounded,
@@ -351,6 +352,7 @@ class _BusinessRegistrationStep3WidgetState extends State<BusinessRegistrationSt
                     ),
                   ),
                   IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: () => Navigator.pop(ctx),
                     icon: const Icon(Icons.close_rounded),
                   ),

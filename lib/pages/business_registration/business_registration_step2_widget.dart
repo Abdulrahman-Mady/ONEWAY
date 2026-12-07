@@ -123,6 +123,7 @@ class _BusinessRegistrationStep2WidgetState extends State<BusinessRegistrationSt
                           Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: IconButton(
+                              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                               onPressed: () {
               if (widget.onPrevious != null) {
                 widget.onPrevious!();

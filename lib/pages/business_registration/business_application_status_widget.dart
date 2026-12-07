@@ -87,6 +87,7 @@ class _BusinessApplicationStatusWidgetState extends State<BusinessApplicationSta
         backgroundColor: theme.surface,
         elevation: 0,
         leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           icon: Icon(Icons.arrow_forward_rounded, color: theme.primaryText),
           onPressed: () => context.safePop(),
         ),

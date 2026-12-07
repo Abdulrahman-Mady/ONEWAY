@@ -1,5 +1,7 @@
 // ignore_for_file: subtype_of_sealed_class
 
+import 'package:one_way_egypt/core/constants/app_constants.dart';
+import 'package:one_way_egypt/core/constants/feature_flags.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -193,27 +195,28 @@ void main() {
       expect(res.quickActions.any((a) => a.phoneNumber == '01012345678'), isTrue);
     });
 
-    test('dials official Egyptian hotlines (Ambulance 123, Disability Council 16736)', () async {
-      final amb = await OnewayAIEngine.processQuery(null, 'اتصل بالإسعاف فوراً');
-      expect(amb.intent, AIIntentType.emergency);
-      expect(amb.primaryAction?.type, AssistantActionType.callPhone);
-      expect(amb.primaryAction?.phoneNumber, '123');
-      expect(amb.primaryAction?.autoExecute, isTrue);
+    // Government information is off (FeatureFlags.governmentInfo, Google Play
+    // Misleading Claims policy): the assistant must not give official numbers.
+    test('gives no official government numbers while government info is off', () async {
+      expect(FeatureFlags.governmentInfo, isFalse);
+      const govNumbers = ['123', '122', '180', '16736', '16439', '16528'];
+      bool hasGovNumber(AIResponse r) =>
+          govNumbers.any((n) =>
+              r.replyText.contains(n) ||
+              r.primaryAction?.phoneNumber == n ||
+              r.quickActions.any((a) => a.phoneNumber == n));
 
-      final council = await OnewayAIEngine.processQuery(
-        null,
+      for (final q in [
         'رقم المجلس القومي لذوي الإعاقة',
-      );
-      expect(council.intent, AIIntentType.egyptGuide);
-      expect(council.replyText, contains('16736'));
-      expect(council.quickActions.any((a) => a.phoneNumber == '16736'), isTrue);
-
-      final allHotlines = await OnewayAIEngine.processQuery(
-        null,
         'Show all official hotlines',
-      );
-      expect(allHotlines.isEnglish, isTrue);
-      expect(allHotlines.quickActions.length, greaterThanOrEqualTo(6));
+        'اعرض كل الأرقام الرسمية والخطوط الساخنة',
+        'خطوات بطاقة الخدمات المتكاملة',
+        'What are my rights in Law 10 of 2018?',
+      ]) {
+        final r = await OnewayAIEngine.processQuery(null, q);
+        expect(r.intent, isNot(AIIntentType.egyptGuide), reason: q);
+        expect(hasGovNumber(r), isFalse, reason: q);
+      }
     });
 
     test('never falsely triggers SOS on normal Egyptian help or hospital queries', () async {
@@ -239,7 +242,8 @@ void main() {
         'أرقام الطوارئ الرسمية في مصر',
       );
       expect(sosCalled, isFalse);
-      expect(erDept.intent, AIIntentType.egyptGuide);
+      expect(erDept.intent, isNot(AIIntentType.egyptGuide));
+      expect(erDept.replyText, isNot(contains('123')));
 
       final ownerPortal = await OnewayAIEngine.processQuery(
         null,
@@ -309,7 +313,7 @@ void main() {
         session: session,
       );
       expect(mail.primaryAction?.type, AssistantActionType.openUrl);
-      expect(mail.primaryAction?.url, contains('mailto:bdalrhmnmady93@gmail.com'));
+      expect(mail.primaryAction?.url, contains('mailto:${AppConstants.supportEmail}'));
 
       final profile = await OnewayAIEngine.processQuery(
         null,
@@ -441,14 +445,9 @@ void main() {
       final suggest = await OnewayAIEngine.processQuery(null, 'عايز أقترح مكان جديد');
       expect(suggest.primaryAction?.route, 'SuggestPlace');
 
-      final card = await OnewayAIEngine.processQuery(null, 'خطوات بطاقة الخدمات المتكاملة');
-      expect(card.intent, AIIntentType.egyptGuide);
-      expect(card.quickActions.any((a) => a.url == 'https://www.moss.gov.eg/'), isTrue);
-
-      final law10 = await OnewayAIEngine.processQuery(null, 'What are my rights in Law 10 of 2018?');
-      expect(law10.intent, AIIntentType.egyptGuide);
-      expect(law10.isEnglish, isTrue);
-      expect(law10.replyText, contains('16736'));
+      // The Egypt guide is hidden (FeatureFlags.governmentInfo).
+      final guide = await OnewayAIEngine.processQuery(null, 'افتح دليلك في مصر');
+      expect(guide.primaryAction?.route, isNot('EgyptGuide'));
     });
 
     test('maps rich Gemini cloud response including interactionId and follow-ups', () async {
