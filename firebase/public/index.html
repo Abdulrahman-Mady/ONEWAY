@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <script type="application/ld+json">
   {
@@ -32,7 +32,7 @@
   }
   </script>
 </head>
-<body>
+<body class="home">
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
 
   <header class="site-header">
@@ -45,238 +45,233 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
       </button>
       <nav id="site-nav" class="site-nav" aria-label="التنقل الرئيسي">
-        <a href="#how">إزاي بيشتغل</a>
         <a href="#features">المميزات</a>
+        <a href="#how">إزاي بيشتغل</a>
         <a href="#owners">لأصحاب الأماكن</a>
         <a href="#faq">أسئلة شائعة</a>
         <a href="#english" lang="en">English</a>
+        <button class="listen" type="button" aria-pressed="false" data-stop-label="إيقاف">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+          <span>اسمع الصفحة</span>
+        </button>
       </nav>
     </div>
   </header>
 
   <main id="main" tabindex="-1">
-    <section class="hero" aria-labelledby="hero-title">
+    <!-- Hero -->
+    <section class="hero2" aria-labelledby="hero-title">
+      <div class="container hero2-inner">
+        <p class="kicker">دليلك للأماكن المهيأة في مصر</p>
+        <h1 id="hero-title">اعرف المكان<br />قبل ما تروح</h1>
+        <p class="hero2-lead">منحدر، أسانسير، حمام مجهز، وجراج قريب. كل اللي محتاج تعرفه عن المكان قبل ما تخرج، لمستخدمي الكراسي المتحركة وكبار السن وأسرهم.</p>
+
+        <!-- Inactive until the app is live on Google Play: then replace this span
+             with the official Google Play badge linking to the store listing. -->
+        <span class="store-btn is-soon" aria-disabled="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+          <span class="store-txt"><small>قريباً على</small><strong>Google Play</strong></span>
+        </span>
+        <p class="hero2-facts"><span>مجاني</span><span aria-hidden="true">•</span><span>بدون إعلانات</span><span aria-hidden="true">•</span><span>تطبيق مستقل</span></p>
+
+        <div class="hero2-phones" aria-hidden="false">
+          <figure class="device device-back">
+            <img src="/img/screen_map.jpg" width="600" height="1161" alt="خريطة الإتاحة في تطبيق ONEWAY بألوان مهيأ بالكامل وجزئي ومحدود" />
+          </figure>
+          <figure class="device device-front">
+            <img src="/img/screen_home.jpg" width="600" height="1254" alt="الشاشة الرئيسية لتطبيق ONEWAY: البحث، الخريطة، المساعد الصوتي، البلاغات والطوارئ" />
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Legend -->
+    <section class="legend" aria-label="معنى الألوان والعلامات في التطبيق">
+      <div class="container legend-inner">
+        <div class="legend-item"><span class="dot dot-green" aria-hidden="true"></span><div><strong>مهيأ بالكامل</strong><small>تقدر تدخل وتتحرك وتستخدم الحمام بسهولة</small></div></div>
+        <div class="legend-item"><span class="dot dot-amber" aria-hidden="true"></span><div><strong>مهيأ جزئياً</strong><small>فيه تجهيزات، بس محتاج تاخد بالك من حاجات</small></div></div>
+        <div class="legend-item"><span class="dot dot-red" aria-hidden="true"></span><div><strong>محدود</strong><small>صعب من غير مساعدة</small></div></div>
+        <div class="legend-item"><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg></span><div><strong>تم التحقق ميدانياً</strong><small>فريقنا زار المكان بنفسه</small></div></div>
+      </div>
+    </section>
+
+    <!-- Feature rows -->
+    <section id="features" class="rows" aria-label="المميزات">
       <div class="container">
-        <div>
-          <span class="pill">اعرف المكان قبل ما تروح</span>
-          <h1 id="hero-title">دليلك للأماكن <em>المهيأة</em> في مصر</h1>
-          <p class="lead">
-            فيه منحدر؟ الأسانسير يكفي كرسي متحرك؟ الحمام مجهز؟
-            ONEWAY بيجاوبك قبل ما تخرج، علشان مستخدمي الكراسي المتحركة وكبار السن وذوي الإعاقة الحركية وأسرهم يخططوا خروجتهم وهم مطمّنين.
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-gold" href="mailto:support@onewayegypt.org?subject=%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A7%D9%84%D8%A7%D9%86%D8%B6%D9%85%D8%A7%D9%85%20%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20ONEWAY">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
-              انضم لتجربة التطبيق
-            </a>
-            <a class="btn btn-ghost" href="#how">اعرف إزاي بيشتغل</a>
+        <article class="row" data-reveal>
+          <div class="row-text">
+            <span class="eyebrow">التفاصيل اللي بتفرق</span>
+            <h2>مناسب ليك ولا لأ؟ هتعرف من الأول</h2>
+            <p>حدد طريقة تنقلك واحتياجاتك مرة واحدة، والتطبيق يقولك كل مكان مناسب ليك بنسبة قد إيه، ويوريك المدخل والمنحدر والأسانسير والحمام والجراج.</p>
+            <ul class="ticks">
+              <li>نسبة مناسبة مخصوصة ليك</li>
+              <li>اتجاهات المكان ورقمه بضغطة</li>
+              <li>احفظ أماكنك في المفضلة</li>
+            </ul>
           </div>
-          <p class="hero-note">التطبيق في مرحلة التجربة على أندرويد، وقريباً على Google Play. مجاني وبدون إعلانات.</p>
-        </div>
-        <div class="phone">
-          <img src="/img/shot1_home.jpg" width="540" height="1080"
-               alt="الشاشة الرئيسية لتطبيق ONEWAY: بحث عن مكان، الخريطة، المساعد الصوتي، البلاغات والطوارئ" />
-        </div>
+          <div class="row-media panel-teal">
+            <figure class="device"><img src="/img/screen_home.jpg" width="600" height="1254" loading="lazy" alt="الشاشة الرئيسية في تطبيق ONEWAY" /></figure>
+          </div>
+        </article>
+
+        <article class="row row-flip" data-reveal>
+          <div class="row-text">
+            <span class="eyebrow">خريطة الإتاحة</span>
+            <h2>الأماكن المهيأة حواليك على الخريطة</h2>
+            <p>ألوان واضحة تقولك من بعيد المكان مهيأ ولا لأ، وفلاتر للمستشفيات والمطاعم والمولات ومراكز العلاج الطبيعي وغيرها. بنبدأ بالقاهرة والجيزة.</p>
+            <ul class="ticks">
+              <li>ألوان أخضر وأصفر وأحمر</li>
+              <li>الأقرب ليك الأول</li>
+              <li>فلاتر حسب نوع المكان</li>
+            </ul>
+          </div>
+          <div class="row-media panel-gold">
+            <figure class="device"><img src="/img/screen_map.jpg" width="600" height="1161" loading="lazy" alt="خريطة الإتاحة في تطبيق ONEWAY" /></figure>
+          </div>
+        </article>
+
+        <article class="row" data-reveal>
+          <div class="row-text">
+            <span class="eyebrow">المساعد الصوتي</span>
+            <h2>اتكلم بدل ما تكتب</h2>
+            <p>اسأل بالعامية زي ما بتتكلم، والمساعد يرد عليك بصوت واضح ويفتحلك المكان أو الاتجاهات. مناسب لأي حد الكتابة أو القراءة صعبة عليه.</p>
+            <ul class="ticks">
+              <li>بيفهم العامية المصرية</li>
+              <li>بيرد بصوت وبكلام بسيط</li>
+              <li>بيرشّح من أماكن التطبيق بس</li>
+            </ul>
+          </div>
+          <div class="row-media panel-navy">
+            <div class="chat" role="img" aria-label="مثال لمحادثة مع المساعد الصوتي">
+              <span class="sample-tag" aria-hidden="true">مثال</span>
+              <div class="bubble me">عايز مستشفى قريبة فيها منحدر</div>
+              <div class="bubble bot">أقرب مستشفى ليك على بعد حوالي كيلو، وفيها منحدر وأسانسير وحمام مجهز، ومفحوصة ميدانياً. تحب أوصلك ليها؟</div>
+              <div class="chips"><span>وريني الطريق</span><span>احفظها في المفضلة</span></div>
+              <div class="mic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="row row-flip" data-reveal>
+          <div class="row-text">
+            <span class="eyebrow">بنقولك الحقيقة</span>
+            <h2>عارف المعلومة دي اتأكدنا منها ولا لأ</h2>
+            <p>أي مكان جديد بيتراجع قبل ما يتنشر. وفريقنا بيزور الأماكن بنفسه، وكل مكان بيوضح حالته بصراحة، علشان تعرف تعتمد على المعلومة قد إيه.</p>
+            <ul class="ticks">
+              <li>مراجعة قبل النشر</li>
+              <li>فحص ميداني من فريقنا</li>
+              <li>بلّغ عن أي معلومة غلط من التطبيق</li>
+            </ul>
+          </div>
+          <div class="row-media panel-green">
+            <div class="status-card">
+              <span class="sample-tag" aria-hidden="true">مثال</span>
+              <div class="status-place">
+                <strong>مستشفى في المعادي</strong>
+                <span class="badge-ok">تم التحقق ميدانياً</span>
+              </div>
+              <ul>
+                <li><span class="yes">✓</span> منحدر عند المدخل</li>
+                <li><span class="yes">✓</span> أسانسير يكفي كرسي متحرك</li>
+                <li><span class="yes">✓</span> حمام مجهز</li>
+              </ul>
+              <div class="status-place soft">
+                <strong>كافيه في الزمالك</strong>
+                <span class="badge-wait">بانتظار فحص ميداني</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="row" data-reveal>
+          <div class="row-text">
+            <span class="eyebrow">المجتمع</span>
+            <h2>قيّم وبلّغ، واللي بعدك يستفيد</h2>
+            <p>بعد ما تزور مكان قيّمه، ولو لقيت عائق بلّغ عنه بالصور. هيوصلك إشعار لما فريقنا يرد عليك، والمعلومة بتتحدث للكل.</p>
+          </div>
+          <div class="row-media panel-teal">
+            <div class="mini-cards">
+              <span class="sample-tag" aria-hidden="true">مثال</span>
+              <div class="mini"><span class="stars" aria-label="5 نجوم">★★★★★</span><p>"المدخل واسع والحمام نضيف ومجهز."</p></div>
+              <div class="mini warn"><strong>بلاغ عائق</strong><p>الأسانسير واقف من امبارح.</p><small>تم الرد على بلاغك ✓</small></div>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
-    <div class="container trust" aria-label="مبادئنا">
-      <ul>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>مجاني بالكامل</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>بدون إعلانات</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>مش بنبيع بياناتك</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>تطبيق مستقل</li>
-      </ul>
-    </div>
-
-    <section class="block" aria-labelledby="why-title">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <span class="eyebrow">ليه ONEWAY؟</span>
-          <h2 id="why-title">معلومة صغيرة بتفرق في يوم كامل</h2>
-          <p>كتير من الأماكن مكتوب إنها "مناسبة"، وتوصل تلاقي سلم عند الباب أو أسانسير ضيق. إحنا بنجمع التفاصيل اللي بتفرق فعلاً، ونقولك بوضوح إيه اللي اتأكدنا منه وإيه اللي لسه.</p>
-        </div>
-        <div class="questions">
-          <div class="question" data-reveal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>فيه منحدر عند المدخل؟</div>
-          <div class="question" data-reveal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>الأسانسير يكفي الكرسي؟</div>
-          <div class="question" data-reveal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>فيه حمام مجهز؟</div>
-        </div>
-      </div>
-    </section>
-
+    <!-- Steps -->
     <section id="how" class="block alt" aria-labelledby="how-title">
       <div class="container">
-        <div class="section-head" data-reveal>
+        <div class="section-head center" data-reveal>
           <span class="eyebrow">إزاي بيشتغل</span>
           <h2 id="how-title">تلات خطوات وخلاص</h2>
         </div>
         <ol class="steps">
-          <li data-reveal>
-            <h3>ابحث أو اسأل بصوتك</h3>
-            <p>اكتب اسم المكان أو نوعه، أو دوس على المايك وقول مثلاً: "عايز مستشفى قريبة فيها منحدر".</p>
-          </li>
-          <li data-reveal>
-            <h3>شوف تفاصيل الإتاحة</h3>
-            <p>المنحدر، المدخل، الأسانسير، الحمام، والجراج، ونسبة مناسبة المكان لطريقة تنقلك، وحالة التحقق.</p>
-          </li>
-          <li data-reveal>
-            <h3>روح، وساعد غيرك</h3>
-            <p>بعد ما تزور المكان قيّمه، أو بلّغ عن أي عائق، علشان اللي بعدك يعرف.</p>
-          </li>
+          <li data-reveal><h3>ابحث أو اسأل</h3><p>اكتب اسم المكان أو نوعه، أو اسأل المساعد بصوتك.</p></li>
+          <li data-reveal><h3>اعرف التفاصيل</h3><p>شوف التجهيزات ومناسبة المكان ليك وحالة التحقق.</p></li>
+          <li data-reveal><h3>روح وساعد غيرك</h3><p>قيّم المكان أو بلّغ عن عائق بعد زيارتك.</p></li>
         </ol>
       </div>
     </section>
 
-    <section id="features" class="block" aria-labelledby="features-title">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <span class="eyebrow">المميزات</span>
-          <h2 id="features-title">معمول لاحتياجاتك أنت</h2>
-        </div>
-        <div class="features">
-          <article class="feature" data-reveal>
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/></svg></span>
-            <h3>مناسب ليك ولا لأ</h3>
-            <p>حدد طريقة تنقلك واحتياجاتك، والتطبيق يقولك كل مكان مناسب ليك بنسبة قد إيه.</p>
-          </article>
-          <article class="feature" data-reveal>
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></span>
-            <h3>خريطة الإتاحة</h3>
-            <p>الأماكن القريبة منك على الخريطة بألوان واضحة: مهيأ بالكامل، جزئي، أو محدود. بنبدأ بالقاهرة والجيزة.</p>
-          </article>
-          <article class="feature" data-reveal>
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span>
-            <h3>مساعد صوتي</h3>
-            <p>اتكلم بالعامية بدل ما تكتب، والمساعد يرد عليك بصوت واضح ويفتحلك المكان أو الاتجاهات.</p>
-          </article>
-          <article class="feature" data-reveal>
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg></span>
-            <h3>تحقق ميداني</h3>
-            <p>فريقنا بيزور الأماكن ويتأكد بنفسه، وكل مكان بيوضح إذا كان اتفحص ولا لسه.</p>
-          </article>
-          <article class="feature" data-reveal>
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg></span>
-            <h3>تقييمات وبلاغات</h3>
-            <p>قيّم الأماكن اللي زرتها، وبلّغ عن عائق بالصور، وهيوصلك إشعار لما نرد عليك.</p>
-          </article>
-          <article class="feature" data-reveal>
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
-            <h3>زر طوارئ</h3>
-            <p>بضغطة واحدة يجهزلك رسالة فيها مكانك الحالي لجهة الاتصال اللي اخترتها من أهلك أو أصحابك.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="block alt" aria-labelledby="verify-title">
-      <div class="container split">
-        <div data-reveal>
-          <span class="eyebrow">بنقولك الحقيقة</span>
-          <h2 id="verify-title">إيه اللي اتأكدنا منه؟</h2>
-          <p>كل مكان في التطبيق بيظهر عليه واحدة من الحالتين دول، علشان تعرف تعتمد على المعلومة قد إيه:</p>
-          <ul class="status-list">
-            <li>
-              <span class="pill pill-ok">تم التحقق ميدانياً</span>
-              <p>فريق ONEWAY زار المكان واتأكد من التجهيزات بنفسه.</p>
-            </li>
-            <li>
-              <span class="pill pill-wait">بانتظار فحص ميداني</span>
-              <p>المعلومات جاية من صاحب المكان أو من المجتمع، واتراجعت قبل النشر، بس لسه ماتزارتش.</p>
-            </li>
-          </ul>
-        </div>
-        <div class="phone" data-reveal>
-          <img src="/img/shot2_map.jpg" width="540" height="1080" loading="lazy"
-               alt="خريطة الإتاحة في تطبيق ONEWAY مع ألوان مهيأ بالكامل وجزئي ومحدود" />
-        </div>
-      </div>
-    </section>
-
+    <!-- Owners -->
     <section id="owners" class="block" aria-labelledby="owners-title">
       <div class="container">
         <div class="owners" data-reveal>
           <div>
-            <h2 id="owners-title">عندك مكان مهيأ؟ خلّي الناس تعرف</h2>
-            <p>لو بتدير مطعم أو كافيه أو مستشفى أو مول أو فندق أو أي مكان بيستقبل ذوي الإعاقة وكبار السن، سجّل مكانك ببلاش من التطبيق:</p>
-            <ul>
-              <li>سجّل بيانات المكان والتجهيزات والصور.</li>
-              <li>فريقنا يراجع الطلب، وبعد الموافقة المكان يتنشر باسمك.</li>
-              <li>تقدر تطلب فحص ميداني علشان مكانك ياخد علامة "تم التحقق ميدانياً".</li>
-            </ul>
+            <span class="eyebrow on-dark">لأصحاب الأماكن</span>
+            <h2 id="owners-title">مكانك مهيأ؟ خلّي الناس تعرف</h2>
+            <p>سجّل مطعمك أو عيادتك أو المول أو الفندق ببلاش من التطبيق. فريقنا يراجع البيانات وينشر المكان باسمك، وتقدر تطلب فحص ميداني علشان ياخد علامة "تم التحقق ميدانياً".</p>
           </div>
           <div class="contact">
-            <h3 style="color:#fff">للشراكات وتوثيق الأماكن</h3>
+            <h3>للشراكات وتوثيق الأماكن</h3>
             <p><a href="mailto:business@onewayegypt.org">business@onewayegypt.org</a></p>
-            <h3 style="color:#fff">للدعم الفني</h3>
-            <p><a href="mailto:support@onewayegypt.org">support@onewayegypt.org</a></p>
-            <p style="margin:0"><a href="https://wa.me/201023266750" target="_blank" rel="noopener">واتساب: <span dir="ltr">+20 102 326 6750</span></a></p>
+            <h3>للدعم الفني</h3>
+            <p style="margin:0"><a href="mailto:support@onewayegypt.org">support@onewayegypt.org</a></p>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- FAQ -->
     <section id="faq" class="block alt" aria-labelledby="faq-title">
       <div class="container">
-        <div class="section-head" data-reveal>
+        <div class="section-head center" data-reveal>
           <span class="eyebrow">أسئلة شائعة</span>
           <h2 id="faq-title">عندك سؤال؟</h2>
         </div>
-        <div class="faq">
-          <details>
-            <summary>التطبيق بفلوس؟</summary>
-            <p>لأ، ONEWAY مجاني بالكامل للمستخدمين ومن غير إعلانات، وتسجيل الأماكن كمان مجاني.</p>
-          </details>
-          <details>
-            <summary>هل ONEWAY تابع لجهة حكومية؟</summary>
-            <p>لأ. ONEWAY تطبيق مستقل، لا يمثل أي جهة حكومية ولا يتبعها، ولا يقدّم خدمات حكومية.</p>
-          </details>
-          <details>
-            <summary>إزاي بتتأكدوا من المعلومات؟</summary>
-            <p>أي مكان جديد بيتراجع من فريقنا قبل ما يتنشر. وبعدها بنزور الأماكن ميدانياً، ولما نتأكد بنفسنا المكان بياخد علامة "تم التحقق ميدانياً". ولو لقيت معلومة غلط، بلّغ عنها من التطبيق.</p>
-          </details>
-          <details>
-            <summary>التطبيق متاح فين؟</summary>
-            <p>دلوقتي في مرحلة التجربة على موبايلات أندرويد، وقريباً على Google Play للجميع. بنبدأ بأماكن القاهرة والجيزة وبنكبر تدريجياً.</p>
-          </details>
-          <details>
-            <summary>أقدر أستخدمه لو مش بعرف أقرا أو أكتب كويس؟</summary>
-            <p>أيوه. تقدر تتكلم مع المساعد بالعامية وهو يرد بصوت، وفيه إعدادات لتكبير الخط والتباين العالي وقراءة تفاصيل المكان بصوت عالي.</p>
-          </details>
-          <details>
-            <summary>إزاي أحذف حسابي وبياناتي؟</summary>
-            <p>من داخل التطبيق: الإعدادات، ثم حذف الحساب. أو اتبع الخطوات في <a href="/delete-account">صفحة حذف الحساب</a>. وتقدر تعرف بنتعامل مع بياناتك إزاي من <a href="/privacy-policy">سياسة الخصوصية</a>.</p>
-          </details>
+        <div class="faq center-block">
+          <details><summary>التطبيق بفلوس؟</summary><p>لأ، ONEWAY مجاني بالكامل ومن غير إعلانات، وتسجيل الأماكن كمان مجاني.</p></details>
+          <details><summary>هل ONEWAY تابع لجهة حكومية؟</summary><p>لأ. ONEWAY تطبيق مستقل، لا يمثل أي جهة حكومية ولا يتبعها، ولا يقدّم خدمات حكومية.</p></details>
+          <details><summary>إزاي بتتأكدوا من المعلومات؟</summary><p>أي مكان جديد بيتراجع من فريقنا قبل ما يتنشر، وبعدها بنزور الأماكن ميدانياً. ولما نتأكد بنفسنا المكان بياخد علامة "تم التحقق ميدانياً". ولو لقيت معلومة غلط، بلّغ عنها من التطبيق.</p></details>
+          <details><summary>التطبيق متاح إمتى؟</summary><p>قريباً على Google Play لموبايلات أندرويد. بنبدأ بأماكن القاهرة والجيزة وبنكبر تدريجياً.</p></details>
+          <details><summary>أقدر أستخدمه لو مش بعرف أقرا أو أكتب كويس؟</summary><p>أيوه. تقدر تتكلم مع المساعد بالعامية وهو يرد بصوت، وفيه تكبير للخط وتباين عالي وقراءة تفاصيل المكان بصوت عالي.</p></details>
+          <details><summary>إزاي أحذف حسابي وبياناتي؟</summary><p>من داخل التطبيق: الإعدادات، ثم حذف الحساب، أو من <a href="/delete-account">صفحة حذف الحساب</a>. واعرف بنتعامل مع بياناتك إزاي من <a href="/privacy-policy">سياسة الخصوصية</a>.</p></details>
         </div>
       </div>
     </section>
 
-    <section class="block" aria-labelledby="join-title">
-      <div class="container">
-        <div class="cta-band" data-reveal>
-          <h2 id="join-title">ساعدنا نجرّب ONEWAY</h2>
-          <p>محتاجين ناس عندها موبايل أندرويد تجرب التطبيق أسبوعين وتقولنا رأيها، وخصوصاً مستخدمي الكراسي المتحركة وكبار السن وأسرهم.</p>
-          <a class="btn btn-teal" href="mailto:support@onewayegypt.org?subject=%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A7%D9%84%D8%A7%D9%86%D8%B6%D9%85%D8%A7%D9%85%20%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20ONEWAY">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-            ابعتلنا إنك عايز تنضم
-          </a>
-        </div>
+    <!-- Final -->
+    <section class="final" aria-labelledby="final-title">
+      <div class="container final-inner" data-reveal>
+        <img src="/img/icon-192.png" alt="" width="72" height="72" />
+        <h2 id="final-title">اعرف المكان قبل ما تروح</h2>
+        <p>ONEWAY قريباً على Google Play.</p>
+        <span class="store-btn is-soon" aria-disabled="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+          <span class="store-txt"><small>قريباً على</small><strong>Google Play</strong></span>
+        </span>
       </div>
     </section>
 
-    <section id="english" class="block alt en-block" lang="en" dir="ltr" aria-labelledby="en-title">
+    <section id="english" class="block en-block" lang="en" dir="ltr" aria-labelledby="en-title">
       <div class="container">
         <div class="section-head">
-          <h2 id="en-title">ONEWAY — Know before you go</h2>
-          <p>ONEWAY helps wheelchair users, older people and anyone with limited mobility in Egypt check a place before they leave home: ramps, step-free entrances, elevators, accessible restrooms and parking, and whether our team has verified the place on site.</p>
+          <h2 id="en-title">ONEWAY: know before you go</h2>
+          <p>ONEWAY helps wheelchair users, older people and anyone with limited mobility in Egypt check a place before they leave home: ramps, step-free entrances, elevators, accessible restrooms and parking, and whether our team has verified the place on site. Free, no ads, coming soon to Google Play.</p>
+          <p>ONEWAY is an independent app. It does not represent any government entity and does not provide government services. Support: <a href="mailto:support@onewayegypt.org">support@onewayegypt.org</a> · Partnerships: <a href="mailto:business@onewayegypt.org">business@onewayegypt.org</a></p>
         </div>
-        <ul>
-          <li><strong>Personal fit:</strong> each place is scored for your own mobility needs.</li>
-          <li><strong>Honest status:</strong> every place shows whether it was field-verified or is awaiting a visit.</li>
-          <li><strong>Voice first:</strong> ask in spoken Egyptian Arabic and hear the answer.</li>
-          <li><strong>Free and private:</strong> no ads, and we never sell personal data.</li>
-        </ul>
-        <p>The app is in testing on Android and coming soon to Google Play. ONEWAY is an independent app; it does not represent any government entity and does not provide government services.</p>
-        <p>Support: <a href="mailto:support@onewayegypt.org">support@onewayegypt.org</a> · Partnerships: <a href="mailto:business@onewayegypt.org">business@onewayegypt.org</a></p>
       </div>
     </section>
   </main>
@@ -307,11 +302,6 @@
       <p class="disclaimer">ONEWAY تطبيق مستقل لا يمثل أي جهة حكومية ولا يتبعها، ولا يقدّم خدمات حكومية. © 2026 ONEWAY Egypt.</p>
     </div>
   </footer>
-
-  <button class="btn btn-teal listen" type="button" aria-pressed="false" data-stop-label="إيقاف القراءة">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
-    <span>اسمع الصفحة</span>
-  </button>
 
   <script src="/site.js" defer></script>
 </body>
