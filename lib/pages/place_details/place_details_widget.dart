@@ -14,18 +14,25 @@ class PlaceDetailsWidget extends StatelessWidget {
     super.key,
     this.place,
     this.placeId,
+    this.openedFromDeepLink = false,
   });
 
   final PlacesRecord? place;
   final String? placeId;
+  final bool openedFromDeepLink;
 
   static String routeName = 'PlaceDetails';
   static String routePath = '/place-details';
+  static String deepLinkRouteName = 'PlaceDeepLink';
+  static String deepLinkRoutePath = '/place/:id';
 
   @override
   Widget build(BuildContext context) {
     if (place != null) {
-      return PlaceDetailPage(place: place!);
+      return PlaceDetailPage(
+        place: place!,
+        openedFromDeepLink: openedFromDeepLink,
+      );
     }
 
     GoRouterState? state;
@@ -36,12 +43,17 @@ class PlaceDetailsWidget extends StatelessWidget {
     }
     final extra = state?.extra;
     if (extra is PlacesRecord) {
-      return PlaceDetailPage(place: extra);
+      return PlaceDetailPage(
+        place: extra,
+        openedFromDeepLink: openedFromDeepLink,
+      );
     }
 
     final resolvedId = (placeId != null && placeId!.trim().isNotEmpty)
         ? placeId!.trim()
-        : state?.uri.queryParameters['id']?.trim();
+        : (state?.pathParameters['id']?.trim().isNotEmpty == true
+            ? state!.pathParameters['id']!.trim()
+            : state?.uri.queryParameters['id']?.trim());
 
     if (resolvedId != null && resolvedId.isNotEmpty) {
       final theme = FlutterFlowTheme.of(context);
@@ -62,7 +74,10 @@ class PlaceDetailsWidget extends StatelessWidget {
             );
           }
           if (snapshot.hasData && snapshot.data!.name.isNotEmpty) {
-            return PlaceDetailPage(place: snapshot.data!);
+            return PlaceDetailPage(
+              place: snapshot.data!,
+              openedFromDeepLink: openedFromDeepLink,
+            );
           }
           return _buildEmptyFallback(context);
         },

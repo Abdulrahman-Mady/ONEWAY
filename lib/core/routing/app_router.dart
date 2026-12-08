@@ -28,6 +28,8 @@ class AppRoutes {
   static const String home = '/home';
   static const String map = '/map';
   static const String search = '/search';
+  static const String placeDetails = '/place-details';
+  static const String placeDeepLink = '/place/:id';
   static const String report = '/report';
   static const String assistant = '/assistant';
   static const String emergency = '/emergency';

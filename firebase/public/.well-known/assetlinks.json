@@ -1,0 +1,18 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.onewayegypt.app",
+      "sha256_cert_fingerprints": [
+        "F4:B3:7F:60:E6:23:19:E4:37:96:5D:0D:6D:BA:EC:FC:95:52:03:CB:BD:E7:9C:E0:89:FF:29:84:FF:A2:BD:63",
+        "22:A9:7F:A4:BC:8D:3A:9F:90:CA:8A:4A:F4:ED:E0:FE:43:C9:6D:4D:23:43:89:EB:30:03:38:78:B6:72:FF:80",
+        "91:46:69:E7:2E:1D:61:24:7C:7B:6A:8C:CB:B7:39:18:F5:81:AB:C8:5B:EB:7A:C5:DC:57:96:80:9F:4D:F5:A6",
+        "D3:C9:EF:14:24:EE:75:AD:C6:1B:A4:2B:F1:00:96:66:5D:E3:B5:B7:6A:8F:00:03:8B:73:92:FC:C5:10:E1:97",
+        "62:33:72:FE:B2:F6:92:4A:3A:24:78:09:9A:E6:8D:51:D0:25:F7:5E:21:0D:59:CA:36:65:F3:AA:6E:44:AF:E7"
+      ]
+    }
+  }
+]

@@ -2,29 +2,44 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:timeago/timeago.dart' as timeago;
 import 'package:url_launcher/url_launcher.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
+import '/backend/schema/accessibility_reports_record.dart';
 import '/core/analytics/analytics_service.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/backend/schema/favorites_record.dart';
 import '/backend/schema/places_record.dart';
 import '/backend/schema/reviews_record.dart';
 import '/features/accessibility/accessibility_score.dart';
+import '/features/discovery/place_share_service.dart';
 import '/features/moderation/moderation_service.dart';
 import '/features/moderation/report_content_sheet.dart';
 import '/l10n/app_strings.dart';
+import '/pages/authentication/authentication_widget.dart';
 import '/pages/submit_accessibility_report/submit_accessibility_report_widget.dart';
+import '/widgets/main_photo_picker_card.dart';
 
 export 'place_categories.dart';
 export 'place_explorer_page.dart';
 
 class PlaceDetailPage extends StatefulWidget {
-  const PlaceDetailPage({super.key, required this.place});
+  const PlaceDetailPage({
+    super.key,
+    required this.place,
+    this.openedFromDeepLink = false,
+  });
   final PlacesRecord place;
+
+  /// True when opened via a shared ONEWAY deep link (e.g. from WhatsApp).
+  final bool openedFromDeepLink;
 
   @override
   State<PlaceDetailPage> createState() => _PlaceDetailPageState();
@@ -46,19 +61,24 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   void initState() {
     super.initState();
     _checkFavorite();
-    _hiddenSub = ModerationService.instance
-        .hiddenContent(currentUserUid)
-        .listen((hidden) {
-      if (!mounted) return;
-      setState(() {
-        _hidden = hidden;
-        _hiddenLoaded = true;
+    if (currentUserUid.isEmpty) {
+      // Guest browse mode: no user-scoped block list to stream.
+      _hiddenLoaded = true;
+    } else {
+      _hiddenSub = ModerationService.instance
+          .hiddenContent(currentUserUid)
+          .listen((hidden) {
+        if (!mounted) return;
+        setState(() {
+          _hidden = hidden;
+          _hiddenLoaded = true;
+        });
       });
-    });
-    // Never keep reviews behind a spinner if the lists are slow to arrive.
-    _hiddenFallback = Timer(const Duration(seconds: 3), () {
-      if (mounted && !_hiddenLoaded) setState(() => _hiddenLoaded = true);
-    });
+      // Never keep reviews behind a spinner if the lists are slow to arrive.
+      _hiddenFallback = Timer(const Duration(seconds: 3), () {
+        if (mounted && !_hiddenLoaded) setState(() => _hiddenLoaded = true);
+      });
+    }
     final compat = AccessibilityScorer.evaluatePlace(
       widget.place,
       mobilityType:
@@ -71,6 +91,27 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       accessibilityLevel: compat.level.name,
       isPersonalized: compat.isPersonalized,
     );
+  }
+
+  /// Ensures a guest visitor is prompted cleanly to sign in before write actions.
+  bool _ensureSignedInForAction(String actionLabelAr, String actionLabelEn) {
+    if (currentUserUid.isNotEmpty && !currentUserIsAnonymous) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          S.t(
+            context,
+            'سجّل دخولك أولاً لـ$actionLabelAr.',
+            'Sign in first to $actionLabelEn.',
+          ),
+        ),
+        action: SnackBarAction(
+          label: S.t(context, 'تسجيل الدخول', 'Sign In'),
+          onPressed: () => context.pushNamed(AuthenticationWidget.routeName),
+        ),
+      ),
+    );
+    return false;
   }
 
   Future<void> _checkFavorite() async {
@@ -87,6 +128,9 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   }
 
   Future<void> _toggleFavorite() async {
+    if (!_ensureSignedInForAction('حفظ المكان في المفضلة', 'save favorites')) {
+      return;
+    }
     final uid = currentUserUid;
     if (uid.isEmpty || _savingFavorite) return;
     setState(() => _savingFavorite = true);
@@ -95,12 +139,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     try {
       if (_isFavorited) {
         await favorite.delete();
-        if (mounted) setState(() => _isFavorited = false);
+        if (mounted) {
+          setState(() => _isFavorited = false);
+          _showMessage(
+              S.t(context, 'تمت الإزالة من المفضلة', 'Removed from favorites'));
+        }
         AnalyticsService.instance.logFavoriteToggled(
           placeId: widget.place.reference.id,
           added: false,
         );
-        _showMessage('تمت الإزالة من المفضلة');
       } else {
         await favorite.set({
           'userId': uid,
@@ -110,15 +157,21 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           'placeCategory': widget.place.category,
           'created_at': FieldValue.serverTimestamp(),
         });
-        if (mounted) setState(() => _isFavorited = true);
+        if (mounted) {
+          setState(() => _isFavorited = true);
+          _showMessage(
+              S.t(context, 'تمت الإضافة إلى المفضلة', 'Added to favorites'));
+        }
         AnalyticsService.instance.logFavoriteToggled(
           placeId: widget.place.reference.id,
           added: true,
         );
-        _showMessage('تمت الإضافة إلى المفضلة');
       }
     } on FirebaseException catch (error) {
-      if (mounted) _showMessage(error.message ?? 'تعذر تحديث المفضلة.');
+      if (mounted) {
+        _showMessage(error.message ??
+            S.t(context, 'تعذر تحديث المفضلة.', 'Could not update favorites.'));
+      }
     } finally {
       if (mounted) setState(() => _savingFavorite = false);
     }
@@ -227,7 +280,218 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     } catch (_) {}
   }
 
+  Future<void> _openContributePhotoSheet({
+    String initialSlot = 'entrance',
+  }) async {
+    if (!_ensureSignedInForAction(
+      'مشاركة صورة للمدخل أو المنحدر',
+      'contribute an accessibility photo',
+    )) {
+      return;
+    }
+
+    String selectedSlot = initialSlot;
+    bool uploading = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalContext, setModalState) {
+          final theme = FlutterFlowTheme.of(modalContext);
+
+          Future<void> pickAndSubmit(ImageSource source) async {
+            if (uploading) return;
+            setModalState(() => uploading = true);
+            try {
+              final bytes =
+                  await PlacePhotoUploadHelper.pickImageBytes(source: source);
+              if (bytes == null) {
+                if (modalContext.mounted) {
+                  setModalState(() => uploading = false);
+                }
+                return;
+              }
+              final photoUrl = await PlacePhotoUploadHelper.uploadImageBytes(
+                bytes: bytes,
+                uid: currentUserUid,
+                folder: 'places',
+                prefix: 'community_${selectedSlot}_${widget.place.reference.id}',
+              );
+              await FirebaseFirestore.instance
+                  .collection('placePhotoSuggestions')
+                  .add({
+                'place_id': widget.place.reference.id,
+                'place_name': widget.place.name,
+                'slot': selectedSlot,
+                'photo_url': photoUrl,
+                'submittedBy': currentUserUid,
+                'submitter_name': currentUserDisplayName.isNotEmpty
+                    ? currentUserDisplayName
+                    : 'مستخدم ONEWAY',
+                'status': 'pending',
+                'created_at': FieldValue.serverTimestamp(),
+              });
+              if (ctx.mounted) Navigator.of(ctx).pop();
+              if (mounted) {
+                _showMessage(
+                  S.t(
+                    context,
+                    'شكراً لمساهمتك! تم إرسال الصورة للمراجعة وستظهر فور اعتمادها ✓',
+                    'Thank you! Your photo was submitted for review and will appear once approved.',
+                  ),
+                );
+              }
+            } catch (e) {
+              if (modalContext.mounted) {
+                setModalState(() => uploading = false);
+              }
+              if (mounted) {
+                _showMessage(
+                  S.t(
+                    context,
+                    'تعذر رفع الصورة الآن. تأكد من الاتصال وحاول مجدداً.',
+                    'Could not upload photo right now. Check your connection and try again.',
+                  ),
+                );
+              }
+            }
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.add_a_photo_rounded, color: theme.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          S.t(
+                            modalContext,
+                            'شارك بصورة وساعد غيرك',
+                            'Share a Photo & Help Others',
+                          ),
+                          style: theme.titleMedium.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: S.t(modalContext, 'إغلاق', 'Close'),
+                        onPressed:
+                            uploading ? null : () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    S.t(
+                      modalContext,
+                      'صورة واضحة للمدخل أو المنحدر بتساعد مستخدمي الكراسي المتحركة يعرفوا المكان قبل ما يروحوا.',
+                      'A clear entrance or ramp photo helps wheelchair users know what to expect before going.',
+                    ),
+                    style: theme.bodySmall.copyWith(
+                      color: theme.secondaryText,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        selected: selectedSlot == 'entrance',
+                        label: Text(S.t(
+                            modalContext, 'المدخل / المنحدر', 'Entrance / Ramp')),
+                        onSelected: uploading
+                            ? null
+                            : (_) =>
+                                setModalState(() => selectedSlot = 'entrance'),
+                      ),
+                      ChoiceChip(
+                        selected: selectedSlot == 'elevator',
+                        label: Text(S.t(modalContext, 'المصعد', 'Elevator')),
+                        onSelected: uploading
+                            ? null
+                            : (_) =>
+                                setModalState(() => selectedSlot = 'elevator'),
+                      ),
+                      ChoiceChip(
+                        selected: selectedSlot == 'restroom',
+                        label: Text(S.t(modalContext, 'الحمام المجهز',
+                            'Accessible Restroom')),
+                        onSelected: uploading
+                            ? null
+                            : (_) =>
+                                setModalState(() => selectedSlot = 'restroom'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  if (uploading)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(S.t(modalContext, 'جارٍ ضغط ورفع الصورة...',
+                              'Compressing and uploading photo...')),
+                        ],
+                      ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        if (!kIsWeb) ...[
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () =>
+                                  pickAndSubmit(ImageSource.camera),
+                              icon: const Icon(Icons.photo_camera_outlined),
+                              label: Text(
+                                  S.t(modalContext, 'التقط صورة', 'Camera')),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => pickAndSubmit(ImageSource.gallery),
+                            icon: const Icon(Icons.photo_library_outlined),
+                            label: Text(
+                                S.t(modalContext, 'من المعرض', 'Gallery')),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _showAddReviewDialog() {
+    if (!_ensureSignedInForAction('إضافة تقييم', 'add a review')) {
+      return;
+    }
     double selectedRating = 5.0;
     final commentController = TextEditingController();
     bool submitting = false;
@@ -366,52 +630,20 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   void _showMessage(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _sharePlace() async {
-    final place = widget.place;
-    final f = place.accessibilityFeatures;
-    final highlights = <String>[
-      if (f.wheelchairEntrance) S.t(context, 'مدخل مناسب للكراسي', 'Wheelchair entrance'),
-      if (f.ramp) S.t(context, 'منحدر (Ramp)', 'Ramp'),
-      if (f.suitableElevator) S.t(context, 'مصعد مجهز', 'Accessible elevator'),
-      if (f.accessibleRestroom) S.t(context, 'دورة مياه مهيأة', 'Accessible restroom'),
-      if (f.accessibleParking) S.t(context, 'موقف سيارات مخصص', 'Accessible parking'),
-    ];
-    final locUrl = place.location != null
-        ? 'https://maps.google.com/?q=${place.location!.latitude},${place.location!.longitude}'
-        : '';
-    final lines = <String>[
-      '📍 ${place.name}',
-      if (place.category.isNotEmpty) '🏷️ ${place.category}',
-      if (place.address.isNotEmpty) '📌 ${place.address}',
-      if (highlights.isNotEmpty)
-        '♿ ${S.t(context, "مميزات الإتاحة", "Accessibility")}: ${highlights.join(" • ")}',
-      if (locUrl.isNotEmpty) '🗺️ $locUrl',
-      '',
-      S.t(context, 'عبر تطبيق ONEWAY — مصر بدون عوائق',
-          'Shared via ONEWAY — Barrier-Free Egypt'),
-    ];
-    final shareText = lines.join('\n');
-    final waUri = Uri.parse(
-        'https://wa.me/?text=${Uri.encodeComponent(shareText)}');
-    try {
-      if (await canLaunchUrl(waUri)) {
-        AnalyticsService.instance.logSharePlace(
-          placeId: place.reference.id,
-          method: 'whatsapp',
-        );
-        await launchUrl(waUri, mode: LaunchMode.externalApplication);
-        return;
-      }
-    } catch (_) {}
-    await Clipboard.setData(ClipboardData(text: shareText));
-    AnalyticsService.instance.logSharePlace(
-      placeId: place.reference.id,
-      method: 'clipboard',
+  Future<void> _sharePlace({String source = 'place_details'}) async {
+    await PlaceShareService.shareFromContext(
+      context,
+      widget.place,
+      source: source,
     );
-    if (mounted) {
-      _showMessage(S.t(context, 'تم نسخ تفاصيل المكان للمشاركة!',
-          'Place details copied for sharing!'));
-    }
+  }
+
+  Future<void> _copyPlaceLink() async {
+    await PlaceShareService.copyDeepLinkFromContext(
+      context,
+      widget.place,
+      source: 'place_details',
+    );
   }
 
   @override
@@ -437,8 +669,9 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             ),
           ),
           IconButton(
-            tooltip: S.t(context, 'مشاركة المكان', 'Share Place'),
-            onPressed: _sharePlace,
+            tooltip: S.t(context, 'ابعت تفاصيل الإتاحة لصاحبك/مرافقك',
+                'Send accessibility details to a friend/companion'),
+            onPressed: () => _sharePlace(source: 'appbar'),
             icon: const Icon(Icons.share_outlined),
           ),
           IconButton(
@@ -460,6 +693,40 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (widget.openedFromDeepLink) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: theme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: theme.primary.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.verified_user_outlined,
+                        color: theme.primary, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        S.t(
+                          context,
+                          'تفاصيل الإتاحة وصور المدخل والمنحدر عبر رابط ONEWAY المباشر',
+                          'Accessibility details and entrance/ramp photos via ONEWAY direct link',
+                        ),
+                        style: theme.bodySmall.copyWith(
+                          color: theme.primaryText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: place.photoUrl.isNotEmpty
@@ -559,15 +826,52 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                     icon: const Icon(Icons.language),
                   ),
                 ],
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Companion WhatsApp Deep-Link CTA
+            _CompanionWhatsAppShareCard(
+              onShareWhatsApp: () => _sharePlace(source: 'companion_cta'),
+              onCopyLink: _copyPlaceLink,
+              hasEntrancePhoto: place.hasEntrancePhotoUrl(),
+            ),
+            const SizedBox(height: 22),
+
+            // Detailed Accessibility Photos: Entrance/Ramp, Elevator, Restroom
+            // Placed right under the primary CTAs so companions opening the
+            // deep link see the entrance & ramp photos immediately.
+            Row(
+              children: [
+                Icon(Icons.photo_camera_outlined,
+                    size: 20, color: theme.primary),
                 const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: S.t(context, 'مشاركة المكان', 'Share Place'),
-                  onPressed: _sharePlace,
-                  icon: const Icon(Icons.share_outlined),
+                Expanded(
+                  child: Text(
+                    S.t(context, 'صور المدخل والمنحدر والإتاحة',
+                        'Entrance, Ramp & Accessibility Photos'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openContributePhotoSheet(),
+                  icon: const Icon(Icons.add_a_photo_outlined, size: 17),
+                  label: Text(S.t(context, 'شارك بصورة', 'Add photo')),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 10),
+            _DetailedAccessibilityPhotos(
+              entranceUrl: place.entrancePhotoUrl,
+              elevatorUrl: place.elevatorPhotoUrl,
+              restroomUrl: place.restroomPhotoUrl,
+              onContributePhoto: (slotKey) =>
+                  _openContributePhotoSheet(initialSlot: slotKey),
+            ),
+            const SizedBox(height: 18),
+
+            // Active Moderator-Confirmed Barrier Alerts for this place
+            _ActiveBarrierAlertsSection(placeId: place.reference.id),
 
             // Accessibility Features
             Text(
@@ -636,39 +940,31 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             ],
             const SizedBox(height: 20),
 
-            // Detailed Accessibility Photos: Entrance, Elevator, Restroom
-            Text(
-              S.t(context, 'صور تفصيلية للمدخل والمصعد والحمام',
-                  'Detailed Accessibility Photos'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 10),
-            _DetailedAccessibilityPhotos(
-              entranceUrl: place.entrancePhotoUrl,
-              elevatorUrl: place.elevatorPhotoUrl,
-              restroomUrl: place.restroomPhotoUrl,
-            ),
-            const SizedBox(height: 20),
-
             // Place Address & Verification Info
-            Text('تفاصيل العنوان والتحقق',
+            Text(
+                S.t(context, 'تفاصيل العنوان والتحقق',
+                    'Address & Verification'),
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             if (place.address.isNotEmpty)
-              _InfoRow(label: 'العنوان', value: place.address),
+              _InfoRow(
+                  label: S.t(context, 'العنوان', 'Address'),
+                  value: place.address),
             if (place.city.isNotEmpty)
               _InfoRow(
-                  label: 'المدينة / المحافظة',
+                  label: S.t(context, 'المدينة / المحافظة', 'City / Governorate'),
                   value: '${place.city} - ${place.governorate}'),
             if (place.openingHours.isNotEmpty)
-              _InfoRow(label: 'مواعيد العمل', value: place.openingHours),
+              _InfoRow(
+                  label: S.t(context, 'مواعيد العمل', 'Opening hours'),
+                  value: place.openingHours),
             _InfoRow(
-                label: 'حالة التحقق',
-                value: _statusLabel(place.effectiveVerificationStatus)),
+                label: S.t(context, 'حالة التحقق', 'Verification status'),
+                value: _statusLabel(context, place.effectiveVerificationStatus)),
             _InfoRow(
-                label: 'تاريخ آخر فحص',
+                label: S.t(context, 'تاريخ آخر فحص', 'Last field check'),
                 value: place.lastVerifiedAt == null
-                    ? 'غير متاح'
+                    ? S.t(context, 'غير متاح', 'Not available')
                     : '${place.lastVerifiedAt!.day}/${place.lastVerifiedAt!.month}/${place.lastVerifiedAt!.year}'),
             const SizedBox(height: 24),
 
@@ -677,7 +973,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
               children: [
                 Expanded(
                   child: Text(
-                    'تقييمات وتجارب المجتمع',
+                    S.t(context, 'تقييمات وتجارب المجتمع',
+                        'Community Reviews'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleLarge,
@@ -687,7 +984,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                 TextButton.icon(
                   onPressed: _showAddReviewDialog,
                   icon: const Icon(Icons.rate_review_outlined, size: 18),
-                  label: const Text('أضف تقييمك'),
+                  label: Text(S.t(context, 'أضف تقييمك', 'Add review')),
                 ),
               ],
             ),
@@ -702,7 +999,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                   return Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
-                      'تعذر تحميل التقييمات حالياً.',
+                      S.t(context, 'تعذر تحميل التقييمات حالياً.',
+                          'Could not load reviews right now.'),
                       textAlign: TextAlign.center,
                       style: FlutterFlowTheme.of(context).bodySmall,
                     ),
@@ -749,14 +1047,19 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                           Icon(Icons.star_outline,
                               size: 36, color: theme.tertiary),
                           const SizedBox(height: 8),
-                          const Text(
-                            'كن أول من يقيّم مستوى الإتاحة في هذا المكان!',
+                          Text(
+                            S.t(
+                              context,
+                              'كن أول من يقيّم مستوى الإتاحة في هذا المكان!',
+                              'Be the first to review accessibility at this place!',
+                            ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
                           OutlinedButton(
                             onPressed: _showAddReviewDialog,
-                            child: const Text('كتابة أول تقييم'),
+                            child: Text(S.t(context, 'كتابة أول تقييم',
+                                'Write first review')),
                           ),
                         ],
                       ),
@@ -858,9 +1161,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
 
             // Report problem button (strictly linked to this registered place)
             OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => SubmitAccessibilityReportWidget(place: place),
-              )),
+              onPressed: () {
+                if (!_ensureSignedInForAction(
+                    'إرسال بلاغ عن عائق', 'report a barrier')) {
+                  return;
+                }
+                Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SubmitAccessibilityReportWidget(place: place),
+                ));
+              },
               icon: Icon(Icons.report_problem_outlined,
                   color: theme.error),
               label: Text(
@@ -869,13 +1178,19 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                   style: TextStyle(color: theme.error)),
             ),
             TextButton.icon(
-              onPressed: () => showReportContentSheet(
-                context,
-                ReportTarget.place(
-                  placeId: place.reference.id,
-                  name: place.name,
-                ),
-              ),
+              onPressed: () {
+                if (!_ensureSignedInForAction(
+                    'الإبلاغ عن محتوى غير لائق', 'report content')) {
+                  return;
+                }
+                showReportContentSheet(
+                  context,
+                  ReportTarget.place(
+                    placeId: place.reference.id,
+                    name: place.name,
+                  ),
+                );
+              },
               icon: Icon(Icons.flag_outlined,
                   size: 18, color: theme.secondaryText),
               label: Text(
@@ -996,7 +1311,13 @@ class _FeatureRow extends StatelessWidget {
                 : Icons.help_outline,
             color: known ? (value ? Colors.teal : Colors.red) : Colors.orange),
         title: Text(label),
-        trailing: Text(known ? (value ? 'متاح' : 'غير متاح') : 'غير معروف'),
+        trailing: Text(
+          known
+              ? (value
+                  ? S.t(context, 'متاح', 'Available')
+                  : S.t(context, 'غير متاح', 'Unavailable'))
+              : S.t(context, 'غير معروف', 'Unknown'),
+        ),
       );
 }
 
@@ -1013,16 +1334,20 @@ class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status});
   final String status;
   @override
-  Widget build(BuildContext context) => Chip(label: Text(_statusLabel(status)));
+  Widget build(BuildContext context) =>
+      Chip(label: Text(_statusLabel(context, status)));
 }
 
-String _statusLabel(String status) => switch (status) {
-      'verified' => 'تم التحقق ميدانياً ✓',
-      'pendingFieldAudit' => 'مضاف - بانتظار فحص ميداني',
-      'needsUpdate' => 'يحتاج إلى تحديث',
-      'incomplete' => 'معلومات غير مكتملة',
-      'reportUnderReview' => 'بلاغ قيد المراجعة',
-      _ => 'معلومات غير مكتملة',
+String _statusLabel(BuildContext context, String status) => switch (status) {
+      'verified' =>
+        S.t(context, 'تم التحقق ميدانياً ✓', 'Field-verified ✓'),
+      'pendingFieldAudit' =>
+        S.t(context, 'مضاف - بانتظار فحص ميداني', 'Listed — awaiting field audit'),
+      'needsUpdate' => S.t(context, 'يحتاج إلى تحديث', 'Needs update'),
+      'incomplete' => S.t(context, 'معلومات غير مكتملة', 'Incomplete details'),
+      'reportUnderReview' =>
+        S.t(context, 'بلاغ قيد المراجعة', 'Report under review'),
+      _ => S.t(context, 'معلومات غير مكتملة', 'Incomplete details'),
     };
 
 class _EmptyState extends StatelessWidget {
@@ -1060,16 +1385,254 @@ class _ErrorState extends StatelessWidget {
 
 /// Detailed accessibility photo cards for Entrance/Ramp, Elevator, and Restroom
 /// with a full-screen zoomable lightbox viewer.
+class _CompanionWhatsAppShareCard extends StatelessWidget {
+  const _CompanionWhatsAppShareCard({
+    required this.onShareWhatsApp,
+    required this.onCopyLink,
+    required this.hasEntrancePhoto,
+  });
+
+  final VoidCallback onShareWhatsApp;
+  final VoidCallback onCopyLink;
+  final bool hasEntrancePhoto;
+
+  // High-contrast WhatsApp green (#0E7A46 on white has > 5.3:1 contrast ratio,
+  // satisfying WCAG 2.2 AA).
+  static const Color _whatsAppGreen = Color(0xFF0E7A46);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _whatsAppGreen.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: _whatsAppGreen.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _whatsAppGreen,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: onShareWhatsApp,
+                  icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 20),
+                  label: Text(
+                    S.t(
+                      context,
+                      'ابعت تفاصيل الإتاحة لصاحبك/مرافقك',
+                      'Send accessibility details to a friend/companion',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: S.t(context, 'نسخ رابط المكان المباشر',
+                    'Copy direct place link'),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: onCopyLink,
+                icon: const Icon(Icons.link_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            hasEntrancePhoto
+                ? S.t(
+                    context,
+                    'يبعت رابط مباشر على واتساب يفتح صفحة المكان بصور المدخل والمنحدر وتفاصيل الإتاحة.',
+                    'Sends a direct WhatsApp link opening this place with entrance & ramp photos.',
+                  )
+                : S.t(
+                    context,
+                    'يبعت رابط مباشر على واتساب يفتح بطاقة المكان وتفاصيل الإتاحة الكاملة.',
+                    'Sends a direct WhatsApp link opening this place card and full accessibility details.',
+                  ),
+            style: theme.bodySmall.copyWith(
+              color: theme.secondaryText,
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows moderator-verified active barrier reports for this place directly
+/// above the accessibility checklist so visitors know about broken elevators
+/// or blocked ramps before heading out.
+class _ActiveBarrierAlertsSection extends StatelessWidget {
+  const _ActiveBarrierAlertsSection({required this.placeId});
+
+  final String placeId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return StreamBuilder<QuerySnapshot>(
+      stream: AccessibilityReportsRecord.collection
+          .where('place_id', isEqualTo: placeId)
+          .where('status', isEqualTo: 'verified')
+          .limit(5)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final reports = snapshot.data!.docs
+            .map(AccessibilityReportsRecord.fromSnapshot)
+            .toList()
+          ..sort((a, b) {
+            final ta = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final tb = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return tb.compareTo(ta);
+          });
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 20),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: theme.warning.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: theme.warning.withValues(alpha: 0.5),
+              width: 1.4,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      color: theme.warning, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      S.t(
+                        context,
+                        'تنبيه عوائق نشطة في هذا المكان (${reports.length})',
+                        'Active barrier alerts at this place (${reports.length})',
+                      ),
+                      style: theme.titleSmall.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: theme.primaryText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final r in reports) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: theme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: theme.outlineVariant),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (r.problemCategory.isNotEmpty)
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: theme.error.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  r.problemCategory,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.bodySmall.copyWith(
+                                    color: theme.error,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          const Spacer(),
+                          if (r.createdAt != null)
+                            Text(
+                              timeago.format(
+                                r.createdAt!,
+                                locale: S.isEn(context) ? 'en' : 'ar',
+                              ),
+                              style: theme.bodySmall.copyWith(
+                                color: theme.secondaryText,
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (r.description.trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          r.description.trim(),
+                          style: theme.bodySmall.copyWith(
+                            color: theme.primaryText,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _DetailedAccessibilityPhotos extends StatelessWidget {
   const _DetailedAccessibilityPhotos({
     required this.entranceUrl,
     required this.elevatorUrl,
     required this.restroomUrl,
+    this.onContributePhoto,
   });
 
   final String entranceUrl;
   final String elevatorUrl;
   final String restroomUrl;
+  final void Function(String slotKey)? onContributePhoto;
 
   void _openPhotoViewer(BuildContext context, String title, String url) {
     showDialog<void>(
@@ -1146,21 +1709,25 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
     final slots = <({
+      String key,
       String title,
       IconData icon,
       String url,
     })>[
       (
+        key: 'entrance',
         title: S.t(context, 'المدخل / المنحدر', 'Entrance / Ramp'),
         icon: Icons.accessible_rounded,
         url: entranceUrl.trim(),
       ),
       (
+        key: 'elevator',
         title: S.t(context, 'المصعد', 'Elevator'),
         icon: Icons.elevator_rounded,
         url: elevatorUrl.trim(),
       ),
       (
+        key: 'restroom',
         title: S.t(context, 'دورة المياه المهيأة', 'Accessible Restroom'),
         icon: Icons.wc_rounded,
         url: restroomUrl.trim(),
@@ -1168,7 +1735,7 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 158,
+      height: 162,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: slots.length,
@@ -1180,14 +1747,18 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             onTap: hasPhoto
                 ? () => _openPhotoViewer(context, slot.title, slot.url)
-                : null,
+                : (onContributePhoto != null
+                    ? () => onContributePhoto!(slot.key)
+                    : null),
             child: Container(
-              width: 156,
+              width: 158,
               decoration: BoxDecoration(
                 color: theme.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: hasPhoto ? theme.primary : theme.divider,
+                  color: hasPhoto
+                      ? theme.primary
+                      : theme.primary.withValues(alpha: 0.35),
                   width: hasPhoto ? 1.5 : 1,
                 ),
               ),
@@ -1240,24 +1811,24 @@ class _DetailedAccessibilityPhotos extends StatelessWidget {
                             ],
                           )
                         : Container(
-                            color: theme.surfaceVariant,
+                            color: theme.primary.withValues(alpha: 0.05),
                             padding: const EdgeInsets.all(10),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(slot.icon,
-                                    color: theme.primary.withValues(alpha: 0.65),
-                                    size: 30),
+                                Icon(Icons.add_a_photo_outlined,
+                                    color: theme.primary, size: 28),
                                 const SizedBox(height: 6),
                                 Text(
-                                  S.t(context, 'لم تُضف صورة بعد',
-                                      'No photo yet'),
+                                  S.t(context, 'صوّر وساعد غيرك',
+                                      'Tap to add photo'),
                                   textAlign: TextAlign.center,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.bodySmall.copyWith(
-                                    fontSize: 11,
-                                    color: theme.secondaryText,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.primary,
                                   ),
                                 ),
                               ],

@@ -23,6 +23,12 @@ class PlacesRepository {
 
   List<PlacesRecord>? _verifiedCache;
   DateTime? _verifiedCachedAt;
+  int _verifiedCacheRequestedLimit = 0;
+  bool _verifiedCacheExhausted = false;
+
+  /// Optional test seam for verifying cache-limit expansion without Firestore.
+  @visibleForTesting
+  Future<List<PlacesRecord>> Function(int limit)? testFetcher;
 
   List<PlacesRecord>? _nearbyCache;
   DateTime? _nearbyCachedAt;
@@ -40,6 +46,8 @@ class PlacesRepository {
   void invalidateCache() {
     _verifiedCache = null;
     _verifiedCachedAt = null;
+    _verifiedCacheRequestedLimit = 0;
+    _verifiedCacheExhausted = false;
     _nearbyCache = null;
     _nearbyCachedAt = null;
     _nearbyLat = null;
@@ -47,10 +55,21 @@ class PlacesRepository {
     _nearbyRadiusKm = null;
   }
 
+  /// True when the last verified-places fetch returned fewer rows than requested
+  /// (meaning all currently published places are already in memory).
+  bool get hasLoadedAllVerifiedPlaces => _verifiedCacheExhausted;
+
   @visibleForTesting
-  void seedCacheForTest(List<PlacesRecord> places, {DateTime? cachedAt}) {
+  void seedCacheForTest(
+    List<PlacesRecord> places, {
+    DateTime? cachedAt,
+    int? requestedLimit,
+    bool exhausted = true,
+  }) {
     _verifiedCache = List<PlacesRecord>.unmodifiable(places);
     _verifiedCachedAt = cachedAt ?? DateTime.now();
+    _verifiedCacheRequestedLimit = requestedLimit ?? places.length;
+    _verifiedCacheExhausted = exhausted;
   }
 
   bool _isFresh(DateTime? timestamp) {
@@ -59,46 +78,61 @@ class PlacesRepository {
   }
 
   /// Returns verified places from the shared TTL cache (or runs a single
-  /// bounded query with `.limit(limit)` when expired or [forceRefresh] is true).
+  /// bounded query with `.limit(limit)` when expired, when a caller asks for
+  /// more places than the cached query requested, or when [forceRefresh] is true).
   Future<List<PlacesRecord>> getVerifiedPlaces({
     int limit = defaultBoundedLimit,
     bool forceRefresh = false,
   }) async {
+    final cacheCoversLimit = _verifiedCacheExhausted ||
+        _verifiedCacheRequestedLimit >= limit ||
+        (_verifiedCache?.length ?? 0) >= limit;
     if (!forceRefresh &&
         _verifiedCache != null &&
-        _isFresh(_verifiedCachedAt)) {
+        _isFresh(_verifiedCachedAt) &&
+        cacheCoversLimit) {
       return _verifiedCache!.take(limit).toList(growable: false);
     }
 
-    final query = PlacesRecord.collection
-        .where('verification_status', isEqualTo: 'verified')
-        .limit(limit);
-
-    QuerySnapshot<Map<String, dynamic>> snapshot;
-    if (ConnectivityService.instance.isOffline) {
-      // Offline mode: read instantly from local 50MB disk cache without hanging.
-      snapshot = await query.get(const GetOptions(source: Source.cache));
+    final List<PlacesRecord> places;
+    if (testFetcher != null) {
+      places = await testFetcher!(limit);
     } else {
-      try {
-        snapshot = await query
-            .get(const GetOptions(source: Source.serverAndCache))
-            .timeout(const Duration(seconds: 6));
-      } catch (_) {
-        // Offline / slow-network resilience: fall back cleanly to local disk cache.
+      final query = PlacesRecord.collection
+          .where('verification_status', isEqualTo: 'verified')
+          .limit(limit);
+
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      if (ConnectivityService.instance.isOffline) {
+        // Offline mode: read instantly from local 50MB disk cache without hanging.
         snapshot = await query.get(const GetOptions(source: Source.cache));
+      } else {
+        try {
+          snapshot = await query
+              .get(const GetOptions(source: Source.serverAndCache))
+              .timeout(const Duration(seconds: 6));
+        } catch (_) {
+          // Offline / slow-network resilience: fall back cleanly to local disk cache.
+          snapshot = await query.get(const GetOptions(source: Source.cache));
+        }
       }
+
+      places = snapshot.docs
+          .map(PlacesRecord.fromSnapshot)
+          .toList(growable: false);
     }
 
-    final places = snapshot.docs
-        .map(PlacesRecord.fromSnapshot)
-        .toList(growable: false);
+    final exhausted = places.length < limit;
 
-    // Only replace the shared cache if this fetch isn't smaller than existing cache
+    // Only replace the shared cache if this fetch isn't narrower than what we already cached.
     if (_verifiedCache == null ||
         forceRefresh ||
-        limit >= (_verifiedCache?.length ?? 0)) {
+        limit >= _verifiedCacheRequestedLimit ||
+        places.length >= (_verifiedCache?.length ?? 0)) {
       _verifiedCache = places;
       _verifiedCachedAt = DateTime.now();
+      _verifiedCacheRequestedLimit = limit;
+      _verifiedCacheExhausted = exhausted;
     }
 
     return places;

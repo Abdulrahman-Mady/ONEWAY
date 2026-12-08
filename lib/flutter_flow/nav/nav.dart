@@ -95,9 +95,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       debugLogDiagnostics: kDebugMode,
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
-      errorBuilder: (context, state) => appStateNotifier.loggedIn
-          ? const HomeDashboardWidget()
-          : const AuthenticationWidget(),
+      errorBuilder: (context, state) => const HomeDashboardWidget(),
       routes: [
         FFRoute(
           name: '_initialize',
@@ -120,7 +118,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: HomeDashboardWidget.routeName,
           path: HomeDashboardWidget.routePath,
           builder: (context, params) => const HomeDashboardWidget(),
-          requireAuth: true,
         ),
         FFRoute(
           name: ExploreMapWidget.routeName,
@@ -128,7 +125,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => ExploreMapWidget(
             initialCategory: params.getParam('category', ParamType.string),
           ),
-          requireAuth: true,
         ),
         FFRoute(
           name: SearchFiltersWidget.routeName,
@@ -136,15 +132,25 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => PlaceExplorerPage(
             initialCategory: params.getParam('category', ParamType.string),
           ),
-          requireAuth: true,
         ),
         FFRoute(
           name: PlaceDetailsWidget.routeName,
           path: PlaceDetailsWidget.routePath,
+          builder: (context, params) {
+            final id = params.getParam('id', ParamType.string) as String?;
+            return PlaceDetailsWidget(
+              placeId: id,
+              openedFromDeepLink: id != null && id.trim().isNotEmpty,
+            );
+          },
+        ),
+        FFRoute(
+          name: PlaceDetailsWidget.deepLinkRouteName,
+          path: PlaceDetailsWidget.deepLinkRoutePath,
           builder: (context, params) => PlaceDetailsWidget(
             placeId: params.getParam('id', ParamType.string),
+            openedFromDeepLink: true,
           ),
-          requireAuth: true,
         ),
         FFRoute(
           name: SubmitAccessibilityReportWidget.routeName,

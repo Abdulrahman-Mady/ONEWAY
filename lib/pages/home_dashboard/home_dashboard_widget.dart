@@ -214,8 +214,16 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
 
   Future<void> _checkVerificationStatus() async {
     try {
-      // Enforce mandatory email confirmation & complete personal profile before
-      // staying on HomeDashboard (even if navigated directly via /home).
+      // Guest browse mode: let signed-out visitors explore places & maps
+      // freely without bouncing them back to /login.
+      if (!loggedIn) {
+        if (mounted && _showVerificationBanner) {
+          setState(() => _showVerificationBanner = false);
+        }
+        return;
+      }
+      // Enforce mandatory email confirmation & essentials profile completion
+      // for signed-in users before staying on HomeDashboard.
       final requiredRoute = await AuthRouter.instance.determineRoute();
       if (!mounted) return;
       if (requiredRoute.route == '/verify-account' ||
@@ -463,19 +471,46 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
                             lightText: true,
                           ),
                         ),
-                        _HeroActionButton(
-                          icon: Icons.notifications_none_rounded,
-                          tooltip: S.t(context, 'الإشعارات', 'Notifications'),
-                          onTap: () => context
-                              .pushNamed(NotificationsPageWidget.routeName),
-                        ),
-                        const SizedBox(width: 8),
-                        _HeroActionButton(
-                          icon: Icons.settings_outlined,
-                          tooltip: S.t(context, 'الإعدادات', 'Settings'),
-                          onTap: () =>
-                              context.pushNamed(SettingsPageWidget.routeName),
-                        ),
+                        if (loggedIn) ...[
+                          _HeroActionButton(
+                            icon: Icons.notifications_none_rounded,
+                            tooltip: S.t(context, 'الإشعارات', 'Notifications'),
+                            onTap: () => context
+                                .pushNamed(NotificationsPageWidget.routeName),
+                          ),
+                          const SizedBox(width: 8),
+                          _HeroActionButton(
+                            icon: Icons.settings_outlined,
+                            tooltip: S.t(context, 'الإعدادات', 'Settings'),
+                            onTap: () =>
+                                context.pushNamed(SettingsPageWidget.routeName),
+                          ),
+                        ] else ...[
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: theme.primary,
+                              foregroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                            ),
+                            onPressed: () => context
+                                .goNamed(AuthenticationWidget.routeName),
+                            icon: const Icon(Icons.login_rounded, size: 16),
+                            label: Text(
+                              S.t(context, 'تسجيل الدخول', 'Sign In'),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     SizedBox(

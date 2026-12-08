@@ -11,6 +11,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/core/analytics/analytics_service.dart';
 import '/core/constants/app_constants.dart';
 import '/core/constants/profile_options.dart';
+import '/core/maps/oneway_map_tile_layer.dart';
 import '/core/network/connectivity_service.dart';
 import '/features/discovery/discovery_pages.dart' show PlaceDetailPage;
 import '/features/discovery/place_deduplication_service.dart';
@@ -968,11 +969,8 @@ class _SuggestPlacePageState extends State<SuggestPlacePage> {
                           },
                         ),
                         children: [
-                          TileLayer(
-                            urlTemplate: AppConstants.mapTileUrlTemplate,
-                            userAgentPackageName:
-                                AppConstants.mapUserAgentPackage,
-                          ),
+                          const OnewayMapTileLayer(),
+                          const OnewayMapAttribution(),
                           MarkerLayer(
                             markers: [
                               Marker(

@@ -15,6 +15,27 @@
   "hosting": {
     "public": "public",
     "cleanUrls": true,
+    "headers": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/place/**",
+        "function": "placeSharePage"
+      },
+      {
+        "source": "/place-details",
+        "function": "placeSharePage"
+      }
+    ],
     "redirects": [
       {
         "source": "/privacy",
@@ -25,6 +46,7 @@
     "ignore": [
       "firebase.json",
       "**/.*",
+      "!**/.well-known/**",
       "**/node_modules/**"
     ]
   },

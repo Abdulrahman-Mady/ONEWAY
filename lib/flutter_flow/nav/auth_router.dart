@@ -301,10 +301,43 @@ class AuthRouter {
     context.pushNamed(BusinessApplicationStatusWidget.routeName);
   }
 
+  /// Returns true when [location] is a safe, shareable deep-link destination
+  /// that should be honored once auth gates (verification/profile) complete.
+  static bool isAllowedDeepLinkRedirect(String? location) {
+    if (location == null) return false;
+    final trimmed = location.trim();
+    if (!trimmed.startsWith('/')) return false;
+    return trimmed.startsWith('/place/') ||
+        trimmed.startsWith('/place-details');
+  }
+
   void _navigate(BuildContext context, AuthRoute route) {
-    // Clear any stale GoRouter redirect (e.g. '/home') so auth gates such as
-    // /verify-account and /complete-profile are NEVER bypassed after login.
-    AppStateNotifier.instance.clearRedirectLocation();
+    const postAuthLandingRoutes = <String>{
+      '/home',
+      '/admin-dashboard',
+      '/business-admin',
+    };
+    const intermediateAuthGates = <String>{
+      '/verify-account',
+      '/complete-profile',
+    };
+
+    if (postAuthLandingRoutes.contains(route.route) &&
+        AppStateNotifier.instance.hasRedirect()) {
+      final pending = AppStateNotifier.instance.getRedirectLocation();
+      AppStateNotifier.instance.clearRedirectLocation();
+      if (isAllowedDeepLinkRedirect(pending)) {
+        context.go(pending);
+        return;
+      }
+    }
+
+    // Preserve a pending deep link while the user completes email verification
+    // or profile completion; clear stale redirects for all other destinations.
+    if (!intermediateAuthGates.contains(route.route)) {
+      AppStateNotifier.instance.clearRedirectLocation();
+    }
+
     if (route.extra != null) {
       context.goNamed(
         _getRouteName(route.route),

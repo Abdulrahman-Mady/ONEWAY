@@ -91,10 +91,22 @@
             </intent-filter>
             <!-- Deep linking -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
+            <!-- HTTPS Android App Links for shared place cards (onewayegypt.org/place/<id>) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="onewayegypt.org" android:pathPrefix="/place" />
+                <data android:scheme="https" android:host="www.onewayegypt.org" android:pathPrefix="/place" />
+                <data android:scheme="https" android:host="onewayegypt.org" android:pathPrefix="/place-details" />
+                <data android:scheme="https" android:host="www.onewayegypt.org" android:pathPrefix="/place-details" />
+            </intent-filter>
+            <!-- Custom URI scheme fallback (onewayegypt://onewayegypt.org/place/<id>) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onewayegypt" android:host="onewayegypt.org" />
                 <data android:scheme="onewayegypt" android:host="onewayegypt.com" />
             </intent-filter>
 

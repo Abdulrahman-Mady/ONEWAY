@@ -15,6 +15,10 @@ class AppConstants {
   static const String supportEmail = 'support@onewayegypt.org';
   static const String businessEmail = 'business@onewayegypt.org';
   static const String officialWebsiteUrl = 'https://onewayegypt.org';
+  static const String placeShareBaseUrl = 'https://onewayegypt.org/place';
+  static const String customDeepLinkScheme = 'onewayegypt';
+  static const String googlePlayUrl =
+      'https://play.google.com/store/apps/details?id=com.onewayegypt.app';
   static const String privacyPolicyUrl = 'https://onewayegypt.org/privacy-policy';
   static const String termsOfUseUrl = 'https://onewayegypt.org/terms';
   static const String deleteAccountUrl = 'https://onewayegypt.org/delete-account';
