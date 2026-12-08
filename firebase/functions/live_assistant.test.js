@@ -72,17 +72,22 @@ test("resolveEffectiveRole never lets a Firestore user doc escalate to admin", (
   assert.equal(resolveEffectiveRole({}, {}), "user");
 });
 
-test("token request locks model, audio replies and captions; app keeps prompt and tools", async () => {
+test("token request locks model, audio replies and captions; app keeps prompt and tools (REST names)", async () => {
   const { buildTokenRequest, DAILY_LIVE_SESSION_LIMIT, SESSION_LIFETIME_MS } = require("./live_assistant");
   const body = buildTokenRequest({
     model: "models/x-live", expireTime: "2026-12-08T10:10:00Z", newSessionExpireTime: "2026-12-08T10:02:00Z",
   });
   assert.equal(body.uses, 1);
-  assert.equal(body.liveConnectConstraints.model, "models/x-live");
-  assert.deepEqual(body.liveConnectConstraints.config.responseModalities, ["AUDIO"]);
-  assert.deepEqual(body.liveConnectConstraints.config.inputAudioTranscription, {});
-  assert.deepEqual(body.liveConnectConstraints.config.outputAudioTranscription, {});
-  assert.deepEqual(body.lockAdditionalFields, []);
+  assert.equal(body.bidiGenerateContentSetup.model, "models/x-live");
+  assert.deepEqual(body.bidiGenerateContentSetup.generationConfig.responseModalities, ["AUDIO"]);
+  assert.deepEqual(body.bidiGenerateContentSetup.inputAudioTranscription, {});
+  assert.deepEqual(body.bidiGenerateContentSetup.outputAudioTranscription, {});
+  // A non-empty mask: only these fields are locked, the app keeps its
+  // instructions and tools (an empty mask would drop them). Checked against
+  // the real API on 2026-12-08 (REST rejects liveConnectConstraints).
+  assert.equal(body.fieldMask,
+    "model,generationConfig.responseModalities,inputAudioTranscription,outputAudioTranscription");
+  assert.equal(body.liveConnectConstraints, undefined);
   assert.equal(DAILY_LIVE_SESSION_LIMIT, 10);
   assert.equal(SESSION_LIFETIME_MS, 10 * 60 * 1000);
 
@@ -98,5 +103,5 @@ test("token request locks model, audio replies and captions; app keeps prompt an
     },
   });
   assert.equal(sent.expireTime, "2026-12-08T10:10:00.000Z");
-  assert.equal(sent.liveConnectConstraints.model, "models/x-live");
+  assert.equal(sent.bidiGenerateContentSetup.model, "models/x-live");
 });

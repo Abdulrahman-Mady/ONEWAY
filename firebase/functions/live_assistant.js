@@ -29,27 +29,35 @@ function buildConstrainedWsUrl(apiVersion, tokenName) {
   );
 }
 
+// Setup fields the server locks on every token. They overwrite whatever the
+// app sends; every other setup field (system instruction, tools, voice)
+// stays the app's, which builds them from the user's profile and language.
+const LOCKED_SETUP_FIELDS = [
+  "model",
+  "generationConfig.responseModalities",
+  "inputAudioTranscription",
+  "outputAudioTranscription",
+];
+
 /**
- * Body of the auth_tokens request. The token is locked to the model, to
- * audio replies and to transcription (captions), so it cannot be reused for
- * another model or as a free text model. `lockAdditionalFields: []` leaves
- * the other setup fields (system instruction, tools, voice) to the app,
- * which builds them from the user's profile and language.
+ * Body of the auth_tokens request (REST AuthToken). The token is locked to
+ * the model, to audio replies and to transcription (captions), so it cannot
+ * be reused for another model or as a free text model.
+ * `fieldMask` must list the locked fields: an empty mask would make Gemini
+ * ignore the app's whole setup message, tools and instructions included.
  */
 function buildTokenRequest({ model, expireTime, newSessionExpireTime }) {
   return {
     uses: 1,
     expireTime,
     newSessionExpireTime,
-    liveConnectConstraints: {
+    bidiGenerateContentSetup: {
       model,
-      config: {
-        responseModalities: ["AUDIO"],
-        inputAudioTranscription: {},
-        outputAudioTranscription: {},
-      },
+      generationConfig: { responseModalities: ["AUDIO"] },
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
     },
-    lockAdditionalFields: [],
+    fieldMask: LOCKED_SETUP_FIELDS.join(","),
   };
 }
 
@@ -261,6 +269,7 @@ module.exports = {
   DAILY_LIVE_SESSION_LIMIT,
   buildConstrainedWsUrl,
   buildTokenRequest,
+  LOCKED_SETUP_FIELDS,
   SESSION_LIFETIME_MS,
   configuredLiveModel,
   requestGeminiEphemeralToken,
