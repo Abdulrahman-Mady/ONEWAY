@@ -8,6 +8,8 @@
     "onReviewWritten",
     "onUserDeleted",
     "onUserRoleChanged",
-    "placeSharePage"
+    "placeSharePage",
+    "recordFieldVisit",
+    "revokeFieldVisit"
   ]
 }

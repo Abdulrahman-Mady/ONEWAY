@@ -71,3 +71,32 @@ test("resolveEffectiveRole never lets a Firestore user doc escalate to admin", (
   assert.equal(resolveEffectiveRole({}, { role: "businessOwner" }), "businessOwner");
   assert.equal(resolveEffectiveRole({}, {}), "user");
 });
+
+test("token request locks model, audio replies and captions; app keeps prompt and tools", async () => {
+  const { buildTokenRequest, DAILY_LIVE_SESSION_LIMIT, SESSION_LIFETIME_MS } = require("./live_assistant");
+  const body = buildTokenRequest({
+    model: "models/x-live", expireTime: "2026-12-08T10:10:00Z", newSessionExpireTime: "2026-12-08T10:02:00Z",
+  });
+  assert.equal(body.uses, 1);
+  assert.equal(body.liveConnectConstraints.model, "models/x-live");
+  assert.deepEqual(body.liveConnectConstraints.config.responseModalities, ["AUDIO"]);
+  assert.deepEqual(body.liveConnectConstraints.config.inputAudioTranscription, {});
+  assert.deepEqual(body.liveConnectConstraints.config.outputAudioTranscription, {});
+  assert.deepEqual(body.lockAdditionalFields, []);
+  assert.equal(DAILY_LIVE_SESSION_LIMIT, 10);
+  assert.equal(SESSION_LIFETIME_MS, 10 * 60 * 1000);
+
+  // requestGeminiEphemeralToken really sends that body.
+  const { requestGeminiEphemeralToken } = require("./live_assistant");
+  let sent = null;
+  await requestGeminiEphemeralToken("k", {
+    nowMs: Date.parse("2026-12-08T10:00:00Z"),
+    model: "models/x-live",
+    fetchImpl: async (_url, init) => {
+      sent = JSON.parse(init.body);
+      return { ok: true, status: 200, text: async () => JSON.stringify({ name: "auth_tokens/t" }) };
+    },
+  });
+  assert.equal(sent.expireTime, "2026-12-08T10:10:00.000Z");
+  assert.equal(sent.liveConnectConstraints.model, "models/x-live");
+});

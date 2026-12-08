@@ -369,4 +369,91 @@ void main() {
       controller.dispose();
     });
   });
+
+  // Audit A11Y-04: the assistant must be usable without voice.
+  group('OneWayAssistantController typing fallback', () {
+    OneWayActionDispatcher dispatcher() => OneWayActionDispatcher(
+          placesProvider: () async => const [],
+          positionProvider: () async => null,
+          uidProvider: () => 'u1',
+        );
+
+    test('typing opens a live session without asking for the microphone',
+        () async {
+      LiveTokenService.testProvider =
+          ({required String locale}) async => _fakeSession();
+      final audio = _FakeAudioTransport()..granted = false;
+      final channel = _FakeWebSocketChannel();
+      final controller = OneWayAssistantController(
+        audio: audio,
+        dispatcher: dispatcher(),
+        channelFactory: (_) => channel,
+        textAssistant: (q, {required isEnglish, history = const []}) async =>
+            fail('text assistant must not be used while Live works'),
+      );
+
+      final sending = controller.sendTextMessage('فين أقرب مستشفى مجهز؟');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      channel.pushServerJson({'setupComplete': <String, dynamic>{}});
+      await sending;
+
+      expect(controller.isSessionActive, isTrue);
+      expect(audio.micRunning, isFalse);
+      expect(channel._sink.sentJson.last.containsKey('clientContent'), isTrue);
+      await controller.stopSession();
+      controller.dispose();
+    });
+
+    test('when Live cannot start, the text assistant answers and it is announced',
+        () async {
+      LiveTokenService.testProvider = ({required String locale}) async =>
+          throw Exception('resource-exhausted: daily limit');
+      final announced = <String>[];
+      String? askedWith;
+      final controller = OneWayAssistantController(
+        audio: _FakeAudioTransport(),
+        dispatcher: dispatcher(),
+        channelFactory: (_) => _FakeWebSocketChannel(),
+        textAssistant: (q, {required isEnglish, history = const []}) async {
+          askedWith = q;
+          return 'في مستشفى قريب عنده مدخل مناسب للكرسي.';
+        },
+        announcer: (m, {required isEnglish}) => announced.add(m),
+      );
+
+      await controller.sendTextMessage('فين أقرب مستشفى مجهز؟');
+
+      expect(askedWith, 'فين أقرب مستشفى مجهز؟');
+      expect(controller.messages.map((m) => m.text), [
+        'فين أقرب مستشفى مجهز؟',
+        'في مستشفى قريب عنده مدخل مناسب للكرسي.',
+      ]);
+      expect(controller.messages.last.isUser, isFalse);
+      expect(announced, ['في مستشفى قريب عنده مدخل مناسب للكرسي.']);
+      expect(controller.errorMessage, isNull);
+      expect(controller.state, AssistantVisualState.ready);
+      controller.dispose();
+    });
+
+    test('with no answer at all, the user is told what else to do', () async {
+      LiveTokenService.testProvider = ({required String locale}) async =>
+          throw Exception('unavailable');
+      final announced = <String>[];
+      final controller = OneWayAssistantController(
+        audio: _FakeAudioTransport(),
+        dispatcher: dispatcher(),
+        channelFactory: (_) => _FakeWebSocketChannel(),
+        textAssistant: (q, {required isEnglish, history = const []}) async =>
+            null,
+        announcer: (m, {required isEnglish}) => announced.add(m),
+      );
+
+      await controller.sendTextMessage('مرحبا');
+
+      expect(controller.messages.last.isUser, isFalse);
+      expect(controller.messages.last.text, contains('الخريطة'));
+      expect(announced.single, contains('الخريطة'));
+      controller.dispose();
+    });
+  });
 }

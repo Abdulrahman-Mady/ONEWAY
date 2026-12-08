@@ -1,3 +1,5 @@
+const { hasValidFieldVisit } = require("./field_visits");
+
 const SITE_ORIGIN = "https://onewayegypt.org";
 const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/icon.png`;
 const ANDROID_PACKAGE = "com.onewayegypt.app";
@@ -107,10 +109,7 @@ function buildAccessibilityRows(place) {
 
 function buildOgDescription(place, rows) {
   const available = rows.filter((r) => r.known && r.value).map((r) => r.label);
-  const isFieldVerified =
-    place?.verification_status === "verified" &&
-    typeof place?.verification_evidence === "string" &&
-    place.verification_evidence.trim().length > 0;
+  const isFieldVerified = hasValidFieldVisit(place);
   const parts = [];
   if (isFieldVerified) parts.push("موثّق ميدانياً");
   if (available.length > 0) parts.push(available.join(" • "));
@@ -142,10 +141,7 @@ function renderPlaceShareHtml({ placeId, place }) {
   const description = typeof place?.description === "string" ? place.description.trim() : "";
   const openingHours = typeof place?.opening_hours === "string" ? place.opening_hours.trim() : "";
   const phone = typeof place?.phone_number === "string" ? place.phone_number.trim() : "";
-  const isFieldVerified =
-    place?.verification_status === "verified" &&
-    typeof place?.verification_evidence === "string" &&
-    place.verification_evidence.trim().length > 0;
+  const isFieldVerified = hasValidFieldVisit(place);
 
   const featuresObj = place?.accessibility_features || {};
   const corridorWidth =

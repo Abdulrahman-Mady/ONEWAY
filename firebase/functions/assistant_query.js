@@ -10,6 +10,8 @@
  * Builds the callable and its pure helpers from index.js dependencies.
  * @return {{assistantQuery: object, rankPlacesForQuery: Function, parseModelJson: Function}}
  */
+const { hasValidFieldVisit } = require("./field_visits");
+
 function createAssistantQuery({ functions, db, FieldValue, readLegacyConfig, writeAuditLog }) {
   const out = {};
   // ============================================================================
@@ -183,7 +185,7 @@ function createAssistantQuery({ functions, db, FieldValue, readLegacyConfig, wri
       phone: p.phone_number || "",
       hours: p.opening_hours || "",
       distanceKm,
-      fieldVerified: Boolean(p.verification_evidence && String(p.verification_evidence).trim()),
+      fieldVerified: hasValidFieldVisit(p),
       features: p.accessibility_features || {},
     }));
   }

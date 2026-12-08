@@ -10,7 +10,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/core/maps/oneway_map_tile_layer.dart';
 import '/features/admin/admin_alerts.dart';
-import '/features/admin/field_verification.dart';
+import '/features/admin/field_visit_sheet.dart';
 import '/features/admin/owner_place_merge.dart';
 import '/features/admin/pending_review_badge.dart';
 import '/features/discovery/places_repository.dart';
@@ -2116,11 +2116,6 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
         text: existing?.website ?? subWebsite);
     final descCtrl = TextEditingController(
         text: existing?.description ?? subDesc);
-    // Field verification is a switch; the optional notes are kept with it.
-    final evidenceCtrl = TextEditingController(
-      text: fieldVerificationNotes(existing?.verificationEvidence ?? ''),
-    );
-    bool fieldVerified = existing?.hasVerificationEvidence() ?? false;
     final selectedAmenities = <String>{
       ...(existing?.amenities ?? subAmenities),
     };
@@ -2639,41 +2634,30 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                     ),
                     value: verified,
                     activeTrackColor: Colors.green,
-                    onChanged: (v) => setModalState(() {
-                      verified = v;
-                      if (!v) fieldVerified = false;
-                    }),
+                    onChanged: (v) => setModalState(() => verified = v),
                   ),
-                  SwitchListTile(
-                    key: const Key('field_verified_switch'),
-                    title: const Text('تم الفحص الميداني'),
+                  // The "Visited by ONEWAY" badge is not edited here: it comes
+                  // from a recorded field visit (recordFieldVisit), so saving
+                  // this form never changes or re-dates it.
+                  ListTile(
+                    key: const Key('field_visit_status'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      existing?.isGenuinelyVerified == true
+                          ? Icons.verified_rounded
+                          : Icons.pending_outlined,
+                      color: existing?.isGenuinelyVerified == true
+                          ? Colors.green
+                          : null,
+                    ),
+                    title: const Text('شارة الزيارة الميدانية'),
                     subtitle: Text(
-                      !verified
-                          ? 'انشر المكان أولاً لتفعيل شارة التحقق.'
-                          : fieldVerified
-                              ? 'يظهر للمستخدمين بشارة «تم التحقق ميدانياً ✓».'
-                              : 'يظهر بعلامة «بانتظار فحص ميداني». فعّله بعد زيارة المكان أو اشتراكه معنا.',
+                      existing?.isGenuinelyVerified == true
+                          ? 'سارية: آخر زيارة ${existing!.fieldCheckedAt == null ? '' : FieldVisitService.dateOnly(existing.fieldCheckedAt!)}. لتغييرها استخدم زر الزيارة في قائمة الأماكن.'
+                          : 'غير مسجلة. بعد نشر المكان سجّل الزيارة من زر «تسجيل زيارة ميدانية» في قائمة الأماكن.',
                       style: const TextStyle(fontSize: 12),
                     ),
-                    value: verified && fieldVerified,
-                    activeTrackColor: Colors.green,
-                    onChanged: verified
-                        ? (v) => setModalState(() => fieldVerified = v)
-                        : null,
                   ),
-                  if (verified && fieldVerified) ...[
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: evidenceCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'ملاحظات الفحص (اختياري)',
-                        hintText: 'مثال: المنحدر والمصعد يعملان بكفاءة',
-                        prefixIcon: Icon(Icons.edit_note_rounded),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2780,9 +2764,6 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                               parsedRating <= 5)
                           ? parsedRating
                           : null;
-                      final evidenceText = (verified && fieldVerified)
-                          ? fieldVerificationEvidence(notes: evidenceCtrl.text)
-                          : '';
                       final payload = <String, dynamic>{
                         'name': nameCtrl.text.trim(),
                         'category': selectedCat,
@@ -2826,10 +2807,16 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                         'rating': ?validRating,
                         'verification_status':
                             verified ? 'verified' : 'needsUpdate',
-                        'verification_evidence': evidenceText,
-                        'verified_by': currentUserEmail,
-                        'last_verified_at': FieldValue.serverTimestamp(),
                       };
+                      // Field-check fields are written only when a place is
+                      // created (no badge yet). Editing never touches them, so
+                      // a save cannot remove or re-date a field visit.
+                      if (!isEditing) {
+                        payload['verification_evidence'] = '';
+                        payload['verified_by'] = currentUserEmail;
+                        payload['last_verified_at'] =
+                            FieldValue.serverTimestamp();
+                      }
 
                       try {
                         if (isEditing) {
@@ -3186,36 +3173,31 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                                           : theme.success),
                                   label: Text(
                                       isFieldVerified
-                                          ? 'إلغاء التحقق الميداني'
-                                          : 'تأكيد الفحص الميداني',
+                                          ? 'إلغاء شارة الزيارة'
+                                          : 'تسجيل زيارة ميدانية',
                                       style: TextStyle(
                                           color: isFieldVerified
                                               ? theme.warning
                                               : theme.success)),
+                                  // Visits are recorded and revoked by the
+                                  // server (field_visit_sheet.dart): the app
+                                  // can no longer write the badge directly.
                                   onPressed: () async {
                                     final messenger =
                                         ScaffoldMessenger.of(context);
-                                    try {
-                                      await place.reference.update({
-                                        'verification_evidence': isFieldVerified
-                                            ? ''
-                                            : fieldVerificationEvidence(),
-                                        'verified_by': currentUserEmail,
-                                        'last_verified_at':
-                                            FieldValue.serverTimestamp(),
-                                      });
-                                      PlacesRepository.instance
-                                          .invalidateCache();
-                                      messenger.showSnackBar(SnackBar(
-                                        content: Text(isFieldVerified
-                                            ? 'تم إلغاء التحقق الميداني لـ(${place.name}).'
-                                            : 'تم تأكيد الفحص الميداني لـ(${place.name}) ✓'),
-                                      ));
-                                    } catch (e) {
-                                      messenger.showSnackBar(SnackBar(
-                                          content: Text(
-                                              'تعذر تحديث التحقق الميداني: $e')));
-                                    }
+                                    final done = isFieldVerified
+                                        ? await showRevokeFieldVisitDialog(
+                                            context, place)
+                                        : await showRecordFieldVisitSheet(
+                                            context, place);
+                                    if (done != true) return;
+                                    PlacesRepository.instance
+                                        .invalidateCache();
+                                    messenger.showSnackBar(SnackBar(
+                                      content: Text(isFieldVerified
+                                          ? 'تم إلغاء شارة الزيارة الميدانية لـ(${place.name}).'
+                                          : 'تم تسجيل الزيارة الميدانية لـ(${place.name}) ✓'),
+                                    ));
                                   },
                                 ),
                               OutlinedButton.icon(

@@ -346,6 +346,13 @@ const { createRoleClaimsSync } = require("./role_claims");
 
 exports.onUserRoleChanged = createRoleClaimsSync({ functions, admin, writeAuditLog });
 
+// "Visited by ONEWAY" field visits: recorded and revoked only here (BIZ-01).
+const { createFieldVisitFunctions } = require("./field_visits");
+const fieldVisitFunctions = createFieldVisitFunctions({ functions, db, FieldValue, writeAuditLog });
+
+exports.recordFieldVisit = fieldVisitFunctions.recordFieldVisit;
+exports.revokeFieldVisit = fieldVisitFunctions.revokeFieldVisit;
+
 exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
   const uid = user.uid;
   const cols = ["favorites", "notifications", "emergencyContacts"];

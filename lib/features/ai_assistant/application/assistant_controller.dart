@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/foundation.dart' show ChangeNotifier, debugPrint;
-import 'package:material_ui/material_ui.dart' show BuildContext;
+import 'package:flutter/semantics.dart' show SemanticsService;
+import 'package:material_ui/material_ui.dart' show BuildContext, TextDirection;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '/app_state.dart';
 import '../data/gemini_live_client.dart';
 import '../data/live_audio_service.dart';
 import '../data/live_token_service.dart';
+import '../data/text_assistant_service.dart';
 import '../domain/assistant_message.dart';
 import '../domain/assistant_state.dart';
 import '../domain/oneway_tool_registry.dart';
@@ -20,18 +24,44 @@ import 'action_dispatcher.dart';
 /// - 4 clear user-facing states (ready / listening / thinking / speaking)
 /// - Instant barge-in interruption, repeat last reply, stop immediately
 /// - Confirmation gate for write/create/sensitive actions
+/// Answers a typed question without Gemini Live (null = no answer).
+typedef TextAssistant = Future<String?> Function(
+  String query, {
+  required bool isEnglish,
+  List<Map<String, String>> history,
+});
+
+/// Reads a message aloud with the screen reader.
+typedef Announcer = void Function(String message, {required bool isEnglish});
+
+void _screenReaderAnnounce(String message, {required bool isEnglish}) {
+  final view = PlatformDispatcher.instance.implicitView;
+  if (view == null || message.trim().isEmpty) return;
+  SemanticsService.sendAnnouncement(
+    view,
+    message,
+    isEnglish ? TextDirection.ltr : TextDirection.rtl,
+  );
+}
+
 class OneWayAssistantController extends ChangeNotifier {
   OneWayAssistantController({
     LiveAudioTransport? audio,
     OneWayActionDispatcher? dispatcher,
     WebSocketChannel Function(Uri uri)? channelFactory,
+    TextAssistant? textAssistant,
+    Announcer? announcer,
   })  : _audio = audio ?? DeviceLiveAudioService(),
         _dispatcher = dispatcher ?? OneWayActionDispatcher(),
-        _channelFactory = channelFactory;
+        _channelFactory = channelFactory,
+        _textAssistant = textAssistant ?? TextAssistantService.ask,
+        _announce = announcer ?? _screenReaderAnnounce;
 
   final LiveAudioTransport _audio;
   final OneWayActionDispatcher _dispatcher;
   final WebSocketChannel Function(Uri uri)? _channelFactory;
+  final TextAssistant _textAssistant;
+  final Announcer _announce;
 
   GeminiLiveClient? _client;
   LiveSessionBootstrap? _session;
@@ -88,8 +118,9 @@ class OneWayAssistantController extends ChangeNotifier {
   }
 
   /// Connects to Gemini Live via a fresh server-minted Ephemeral Token and
-  /// starts full-duplex microphone streaming.
-  Future<void> startSession() async {
+  /// starts full-duplex microphone streaming. With [withMic] false (typing),
+  /// no microphone permission is needed and the mic stays off.
+  Future<void> startSession({bool withMic = true}) async {
     if (_disposed || isSessionActive) return;
 
     final isEn = FFAppState().isEnglish;
@@ -97,7 +128,8 @@ class OneWayAssistantController extends ChangeNotifier {
     _setState(AssistantVisualState.connecting);
 
     try {
-      final permitted = await _audio.ensureMicPermission();
+      if (!withMic) _micMuted = true;
+      final permitted = withMic ? await _audio.ensureMicPermission() : true;
       if (!permitted) {
         _errorMessage = isEn
             ? 'Please grant microphone permission to talk with OneWay.'
@@ -202,14 +234,46 @@ class OneWayAssistantController extends ChangeNotifier {
     if (trimmed.isEmpty) return;
 
     if (!isSessionActive) {
-      await startSession();
-      if (!isSessionActive) return;
+      // Typing must work without a microphone (accessibility).
+      await startSession(withMic: false);
+      if (!isSessionActive) {
+        // No live session (limit reached, network, service down): answer
+        // with the text assistant instead of leaving the user stuck.
+        await _answerWithTextAssistant(trimmed);
+        return;
+      }
     }
 
     await _audio.flushPlayback();
     _appendMessage(isUser: true, text: trimmed, isStreaming: false);
     _setState(AssistantVisualState.thinking);
     _client?.sendTextTurn(trimmed);
+  }
+
+  Future<void> _answerWithTextAssistant(String text) async {
+    final isEn = FFAppState().isEnglish;
+    _errorMessage = null;
+    final history = _messages
+        .where((m) => !m.isStreaming && m.text.trim().isNotEmpty)
+        .map((m) => {'role': m.isUser ? 'user' : 'model', 'text': m.text})
+        .toList();
+    _appendMessage(isUser: true, text: text, isStreaming: false);
+    _setState(AssistantVisualState.thinking);
+
+    final reply = await _textAssistant(
+      text,
+      isEnglish: isEn,
+      history: history.length > 8 ? history.sublist(history.length - 8) : history,
+    );
+    if (_disposed) return;
+    final answer = reply ??
+        (isEn
+            ? "The assistant can't answer right now. You can still search places on the map or in the places list."
+            : 'المساعد مش قادر يرد دلوقتي. تقدر تدوّر على الأماكن من الخريطة أو من قائمة الأماكن.');
+    _appendMessage(isUser: false, text: answer, isStreaming: false);
+    // Typed answers have no audio: read them out for screen reader users.
+    _announce(answer, isEnglish: isEn);
+    _setState(AssistantVisualState.ready);
   }
 
   Future<void> toggleMicMute() async {
@@ -367,6 +431,10 @@ class OneWayAssistantController extends ChangeNotifier {
   void _handleTurnComplete() {
     if (_disposed) return;
     _finalizeStreamingMessages();
+    // With the speaker muted the reply is only on screen: announce it.
+    if (_speakerMuted && _messages.isNotEmpty && !_messages.last.isUser) {
+      _announce(_messages.last.text, isEnglish: FFAppState().isEnglish);
+    }
     if (_state != AssistantVisualState.speaking) {
       _audioLevel = 0.0;
       _setState(AssistantVisualState.listening);

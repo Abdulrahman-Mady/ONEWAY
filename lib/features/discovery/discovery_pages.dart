@@ -961,11 +961,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             _InfoRow(
                 label: S.t(context, 'حالة التحقق', 'Verification status'),
                 value: _statusLabel(context, place.effectiveVerificationStatus)),
+            // Only a real ONEWAY field visit has a date here; publishing a
+            // place also sets last_verified_at, which is not a visit.
             _InfoRow(
-                label: S.t(context, 'تاريخ آخر فحص', 'Last field check'),
-                value: place.lastVerifiedAt == null
-                    ? S.t(context, 'غير متاح', 'Not available')
-                    : '${place.lastVerifiedAt!.day}/${place.lastVerifiedAt!.month}/${place.lastVerifiedAt!.year}'),
+                label: S.t(context, 'آخر زيارة ميدانية من ONEWAY',
+                    'Last ONEWAY field visit'),
+                value: !place.isGenuinelyVerified || place.fieldCheckedAt == null
+                    ? S.t(context, 'لم تتم زيارة ميدانية بعد',
+                        'Not visited yet')
+                    : '${place.fieldCheckedAt!.day}/${place.fieldCheckedAt!.month}/${place.fieldCheckedAt!.year}'),
             const SizedBox(height: 24),
 
             // Community Reviews Section

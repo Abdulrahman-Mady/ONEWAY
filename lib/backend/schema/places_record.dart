@@ -135,10 +135,38 @@ class PlacesRecord extends FirestoreRecord {
   bool hasVerificationEvidence() =>
       _verificationEvidence != null && _verificationEvidence!.trim().isNotEmpty;
 
-  /// A 'verified' flag counts as field-audited only when the document carries
-  /// explicit field-verification evidence.
-  bool get isGenuinelyVerified =>
-      verificationStatus == 'verified' && hasVerificationEvidence();
+  // "field_visit_id" / "field_visit_at": the latest "Visited by ONEWAY"
+  // record (fieldVisits/{id}), written only by the recordFieldVisit Cloud
+  // Function from a documented visit of the ONEWAY team.
+  String? _fieldVisitId;
+  String get fieldVisitId => _fieldVisitId ?? '';
+  bool hasFieldVisit() => (_fieldVisitId ?? '').isNotEmpty;
+
+  DateTime? _fieldVisitAt;
+  DateTime? get fieldVisitAt => _fieldVisitAt;
+
+  /// How long a field visit supports the badge (same rule on the server:
+  /// firebase/functions/field_visits.js, VISIT_VALIDITY_DAYS).
+  static const Duration fieldVisitValidity = Duration(days: 365);
+
+  /// Date of the field check behind the badge: the recorded visit, or for
+  /// places checked before visit records existed, the last check.
+  DateTime? get fieldCheckedAt => _fieldVisitAt ?? _lastVerifiedAt;
+
+  /// The "Visited by ONEWAY" badge: a published place with field evidence
+  /// whose check is less than [fieldVisitValidity] old. It stands for a real,
+  /// documented visit by the ONEWAY team, never for government accreditation.
+  bool isFieldVisitValidAt(DateTime now) {
+    if (verificationStatus != 'verified' || !hasVerificationEvidence()) {
+      return false;
+    }
+    final checkedAt = fieldCheckedAt;
+    // A 1.0.6-era place with evidence but no date keeps its badge.
+    if (checkedAt == null) return true;
+    return now.difference(checkedAt) <= fieldVisitValidity;
+  }
+
+  bool get isGenuinelyVerified => isFieldVisitValidAt(DateTime.now());
 
   /// Status to display to users: distinguishes field-inspected places from
   /// traditionally registered places awaiting an on-site engineering audit.
@@ -196,6 +224,8 @@ class PlacesRecord extends FirestoreRecord {
     _verifiedBy = snapshotData['verified_by'] as String?;
     _lastVerifiedAt = snapshotData['last_verified_at'] as DateTime?;
     _verificationEvidence = snapshotData['verification_evidence'] as String?;
+    _fieldVisitId = snapshotData['field_visit_id'] as String?;
+    _fieldVisitAt = snapshotData['field_visit_at'] as DateTime?;
     _rating = (snapshotData['rating'] as num?)?.toDouble();
     _reviewCount = (snapshotData['review_count'] as num?)?.toInt();
     _createdAt = snapshotData['created_at'] as DateTime?;

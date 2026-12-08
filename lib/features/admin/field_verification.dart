@@ -1,7 +1,7 @@
-/// Field verification of a place is stored as `verification_evidence`: a place
-/// shows the "تم التحقق ميدانياً ✓" badge when it is published and this text is
-/// not empty (PlacesRecord.isGenuinelyVerified). Admins switch it on and off;
-/// the text is generated so nobody has to type it.
+/// Format of the `verification_evidence` text behind the "Visited by ONEWAY"
+/// badge. Since 2026-12-08 the server writes it when a field visit is recorded
+/// (firebase/functions/field_visits.js, evidenceText, same format); the app no
+/// longer writes it. Kept to read older evidence and to pin the format in tests.
 String fieldVerificationEvidence({String notes = '', DateTime? at}) {
   final d = at ?? DateTime.now();
   final date =

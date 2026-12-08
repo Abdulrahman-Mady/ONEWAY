@@ -1,6 +1,8 @@
 const DEFAULT_LIVE_MODEL = "models/gemini-2.5-flash-native-audio-preview-12-2025";
-const DAILY_LIVE_SESSION_LIMIT = 40;
-const SESSION_LIFETIME_MS = 30 * 60 * 1000; // 30 minutes max session
+// Cost and abuse limits (audit SEC-04): 10 sessions a day of at most 10
+// minutes each, i.e. at most 100 minutes of live audio per user per day.
+const DAILY_LIVE_SESSION_LIMIT = 10;
+const SESSION_LIFETIME_MS = 10 * 60 * 1000; // 10 minutes max session
 const CONNECT_WINDOW_MS = 2 * 60 * 1000; // 2 minutes to open WebSocket
 
 function configuredGeminiKey(readLegacyConfig) {
@@ -28,6 +30,30 @@ function buildConstrainedWsUrl(apiVersion, tokenName) {
 }
 
 /**
+ * Body of the auth_tokens request. The token is locked to the model, to
+ * audio replies and to transcription (captions), so it cannot be reused for
+ * another model or as a free text model. `lockAdditionalFields: []` leaves
+ * the other setup fields (system instruction, tools, voice) to the app,
+ * which builds them from the user's profile and language.
+ */
+function buildTokenRequest({ model, expireTime, newSessionExpireTime }) {
+  return {
+    uses: 1,
+    expireTime,
+    newSessionExpireTime,
+    liveConnectConstraints: {
+      model,
+      config: {
+        responseModalities: ["AUDIO"],
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+      },
+    },
+    lockAdditionalFields: [],
+  };
+}
+
+/**
  * Mints a single-use short-lived Gemini Live ephemeral token so the Flutter
  * client connects directly over WebSocket without ever seeing GEMINI_API_KEY.
  *
@@ -43,11 +69,11 @@ async function requestGeminiEphemeralToken(apiKey, {
   const expireTime = new Date(nowMs + SESSION_LIFETIME_MS).toISOString();
   const newSessionExpireTime = new Date(nowMs + CONNECT_WINDOW_MS).toISOString();
 
-  const body = JSON.stringify({
-    uses: 1,
+  const body = JSON.stringify(buildTokenRequest({
+    model,
     expireTime,
     newSessionExpireTime,
-  });
+  }));
 
   const versions = ["v1alpha", "v1beta"];
   let lastError = "Failed to create Gemini Live ephemeral token.";
@@ -201,6 +227,9 @@ function createLiveAssistantSessionHandler({
           locale,
           apiVersion: tokenResult.apiVersion,
           model: tokenResult.model,
+          // Whether the request carried a valid App Check token. Collected
+          // before turning on enforcement, so it never locks out real users.
+          app_check: Boolean(context.app),
         },
       }).catch(() => {});
 
@@ -231,6 +260,8 @@ module.exports = {
   DEFAULT_LIVE_MODEL,
   DAILY_LIVE_SESSION_LIMIT,
   buildConstrainedWsUrl,
+  buildTokenRequest,
+  SESSION_LIFETIME_MS,
   configuredLiveModel,
   requestGeminiEphemeralToken,
   resolveEffectiveRole,
