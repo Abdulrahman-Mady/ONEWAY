@@ -213,28 +213,25 @@ service cloud.firestore {
       );
     }
 
+    // isAdmin / isModerator give the same answers as before (superAdmin claim,
+    // role claim, or users/{uid}.role), but read the role document once: they
+    // run on almost every request, and each extra exists()/get() lookup is
+    // spent from the shared 1,000-expression budget.
     function isAdmin() {
-      return isSuperAdmin() || (
-        isRegisteredUser() && (
-          ('role' in request.auth.token && request.auth.token.role == 'admin') ||
-          getUserRole() == 'admin'
-        )
+      let docRole = getUserRole();
+      return isRegisteredUser() && (
+        request.auth.token.get('superAdmin', false) == true ||
+        request.auth.token.get('role', '') in ['admin', 'superAdmin'] ||
+        docRole in ['admin', 'superAdmin']
       );
     }
 
     function isModerator() {
-      return isAdmin() || (
-        isRegisteredUser() && (
-          ('role' in request.auth.token && request.auth.token.role == 'moderator') ||
-          getUserRole() == 'moderator'
-        )
-      );
-    }
-
-    function isBusinessOwner() {
+      let docRole = getUserRole();
       return isRegisteredUser() && (
-        ('role' in request.auth.token && request.auth.token.role == 'businessOwner') ||
-        getUserRole() == 'businessOwner'
+        request.auth.token.get('superAdmin', false) == true ||
+        request.auth.token.get('role', '') in ['admin', 'superAdmin', 'moderator'] ||
+        docRole in ['admin', 'superAdmin', 'moderator']
       );
     }
 
@@ -365,14 +362,6 @@ service cloud.firestore {
          isValidUrlAt(data[field], 0, 1500));
     }
 
-    function isOptionalPhotoUrlList20(data, field) {
-      return !(field in data) ||
-        data[field] == null ||
-        (data[field] is list &&
-         data[field].size() <= 20 &&
-         isValidUrlAt(data[field], 0, 2048));
-    }
-
     function isValidParticipantIds(ids) {
       return ids is list &&
         ids.size() >= 1 &&
@@ -495,44 +484,6 @@ service cloud.firestore {
          data.geo.geopoint is latlng);
     }
 
-    function isOptionalAccessibilityFeatures(data) {
-      return !('accessibility_features' in data) ||
-        data.accessibility_features == null ||
-        (data.accessibility_features is map &&
-         data.accessibility_features.keys().hasOnly([
-           'wheelchairEntrance', 'ramp', 'suitableElevator',
-           'accessibleRestroom', 'accessibleParking',
-           'corridorWidth', 'entranceObstacles',
-           'brailleSignage', 'audioGuidance', 'tactilePaving',
-           'handrails', 'staffAssistance', 'visualAlerts',
-           'signLanguage', 'quietSpace', 'notes'
-         ]) &&
-         isOptionalBool(data.accessibility_features, 'wheelchairEntrance') &&
-         isOptionalBool(data.accessibility_features, 'ramp') &&
-         isOptionalBool(data.accessibility_features, 'suitableElevator') &&
-         isOptionalBool(data.accessibility_features, 'accessibleRestroom') &&
-         isOptionalBool(data.accessibility_features, 'accessibleParking') &&
-         isOptionalString(data.accessibility_features, 'corridorWidth', 200) &&
-         isOptionalString(data.accessibility_features, 'entranceObstacles', 500) &&
-         isOptionalBool(data.accessibility_features, 'brailleSignage') &&
-         isOptionalBool(data.accessibility_features, 'audioGuidance') &&
-         isOptionalBool(data.accessibility_features, 'tactilePaving') &&
-         isOptionalBool(data.accessibility_features, 'handrails') &&
-         isOptionalBool(data.accessibility_features, 'staffAssistance') &&
-         isOptionalBool(data.accessibility_features, 'visualAlerts') &&
-         isOptionalBool(data.accessibility_features, 'signLanguage') &&
-         isOptionalBool(data.accessibility_features, 'quietSpace') &&
-         isOptionalString(data.accessibility_features, 'notes', 500));
-    }
-
-    function isOptionalAmenities(data) {
-      return !('amenities' in data) ||
-        data.amenities == null ||
-        (data.amenities is list &&
-         data.amenities.size() <= 30 &&
-         isValidBoundedStringAt(data.amenities, 0, 120));
-    }
-
     function placeFieldNames() {
       return [
         'name', 'category', 'description', 'photo_url', 'photos',
@@ -571,41 +522,6 @@ service cloud.firestore {
         isOptionalList(data, 'photos', 20) &&
         (!('rating' in data) || data.rating == null ||
          (data.rating is number && data.rating >= 0 && data.rating <= 5));
-    }
-
-    function isValidPlace(data) {
-      return hasOnlyAllowedFields(data, placeFieldNames()) &&
-        'name' in data && isNonEmptyString(data.name, 200) &&
-        'category' in data && isNonEmptyString(data.category, 100) &&
-        isOptionalString(data, 'description', 3000) &&
-        isOptionalUrl(data, 'photo_url', 2048) &&
-        isOptionalPhotoUrlList20(data, 'photos') &&
-        isOptionalUrl(data, 'entrance_photo_url', 2048) &&
-        isOptionalUrl(data, 'elevator_photo_url', 2048) &&
-        isOptionalUrl(data, 'restroom_photo_url', 2048) &&
-        isOptionalString(data, 'address', 500) &&
-        isOptionalString(data, 'governorate', 100) &&
-        isOptionalString(data, 'city', 100) &&
-        isOptionalLatLng(data, 'location') &&
-        isOptionalGeo(data) &&
-        isOptionalString(data, 'phone_number', 40) &&
-        isOptionalString(data, 'website', 500) &&
-        isOptionalString(data, 'opening_hours', 200) &&
-        isOptionalAccessibilityFeatures(data) &&
-        isOptionalAmenities(data) &&
-        isOptionalString(data, 'data_source', 64) &&
-        isOptionalString(data, 'external_id', 128) &&
-        isValidVerificationStatus(data) &&
-        isOptionalString(data, 'verified_by', 254) &&
-        isOptionalTimestamp(data, 'last_verified_at') &&
-        isOptionalString(data, 'verification_evidence', 2000) &&
-        (!('rating' in data) || data.rating == null ||
-         (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
-        (!('review_count' in data) || data.review_count == null ||
-         (data.review_count is int && data.review_count >= 0)) &&
-        isOptionalTimestamp(data, 'created_at') &&
-        isOptionalTimestamp(data, 'updated_at') &&
-        isOptionalString(data, 'business_id', 128);
     }
 
     function businessFieldNames() {
@@ -1004,7 +920,11 @@ service cloud.firestore {
 
       // Admins and superAdmins can manage canonical user roles and account suspension:
       // - superAdmin can assign ['user', 'businessOwner', 'admin', 'superAdmin'] on any user
-      // - admin (non-superAdmin) can assign ['user', 'businessOwner', 'admin'] on non-superAdmin users only
+      // - admin (non-superAdmin) manages regular accounts only: users whose role
+      //   is 'user' or 'businessOwner', and only to one of those two roles.
+      //   Granting or removing staff roles, and touching another staff
+      //   account, is superAdmin-only, so one compromised admin account cannot
+      //   create more admins or lock other staff out.
       // isValidRoleUpdate limits the change to role/suspension/business-status
       // keys and validates each of them; the untouched fields were validated
       // when they were written. Re-running isValidUser on a complete profile
@@ -1012,45 +932,41 @@ service cloud.firestore {
       allow update: if isAdmin() ? (
         isSuperAdmin()
           ? isValidRoleUpdate(['user', 'businessOwner', 'admin', 'superAdmin'])
-          : (resource.data.get('role', 'user') != 'superAdmin' &&
-             isValidRoleUpdate(['user', 'businessOwner', 'admin']))
+          : (resource.data.get('role', 'user') in ['user', 'businessOwner'] &&
+             isValidRoleUpdate(['user', 'businessOwner']))
       ) : false;
 
-      // Only superAdmins can delete superAdmin docs; admins can delete other users
+      // superAdmins can delete any profile; admins only regular accounts
       allow delete: if isSuperAdmin() ||
-        (isAdmin() && resource.data.get('role', 'user') != 'superAdmin');
+        (isAdmin() && resource.data.get('role', 'user') in ['user', 'businessOwner']);
     }
 
-    // Places collection - strictly registered non-anonymous users only
+    // Places collection - published/verified places are readable publicly (guest
+    // browse & shared links); drafts/pending remain scoped to staff/owners.
+    // Ownership comes ONLY from places.business_id, which admins set on
+    // approval and owners cannot change. Never from a business document that
+    // shares the place's ID: business IDs are chosen by the client, so anyone
+    // could create businesses/<placeId> and take over that place.
     match /places/{placeId} {
-      allow read: if isRegisteredUser() && (
-        resource.data.verification_status == 'verified' ||
-        isAdmin() ||
-        isModerator() ||
-        ('business_id' in resource.data && isBusinessOwnerOf(resource.data.business_id)) ||
-        isBusinessOwnerOf(placeId)
+      allow read: if resource.data.verification_status == 'verified' || (
+        isRegisteredUser() && (
+          isAdmin() ||
+          isModerator() ||
+          ('business_id' in resource.data && isBusinessOwnerOf(resource.data.business_id))
+        )
       );
 
       // Only admins can create places
       allow create: if isAdmin() ? isValidAdminPlace(request.resource.data) : false;
 
-      // Admins can update places; linked approved business owners can update
-      // non-verification/non-rating/non-import metadata only.
+      // Only admins write places. Owner edits are saved on their business
+      // document (has_pending_edits) and reach the public place only when an
+      // admin approves them (admin dashboard "approve & sync"), so the
+      // accessibility details people rely on are always reviewed first.
       allow update: if isAdmin() ? (
         areImmutableFieldsUnchanged(['created_at']) &&
         isValidAdminPlace(request.resource.data)
-      ) : (
-        isRegisteredUser() &&
-        isBusinessOwner() &&
-        (('business_id' in resource.data && isBusinessOwnerOf(resource.data.business_id)) ||
-         isBusinessOwnerOf(placeId)) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'verification_status', 'verified_by', 'last_verified_at',
-          'verification_evidence', 'rating', 'review_count',
-          'business_id', 'data_source', 'external_id', 'created_at'
-        ]) &&
-        isValidPlace(request.resource.data)
-      );
+      ) : false;
 
       // Only admins can delete places
       allow delete: if isAdmin();
@@ -1069,8 +985,11 @@ service cloud.firestore {
 
       // Registered non-anonymous users can submit new business applications or place claims
       // (pending verificationStatus/status + free tier only; no admin moderation fields).
+      // A business may not reuse a place's document ID (the app always uses
+      // auto IDs); this keeps a forged businesses/<placeId> from ever existing.
       allow create: if (isRegisteredUser() &&
-                        request.resource.data.ownerId == request.auth.uid) ? (
+                        request.resource.data.ownerId == request.auth.uid &&
+                        !exists(/databases/$(database)/documents/places/$(businessId))) ? (
         (('verificationStatus' in request.resource.data &&
           request.resource.data.verificationStatus == 'pending') ||
          ('verification_status' in request.resource.data &&
@@ -1098,8 +1017,10 @@ service cloud.firestore {
       // - Registered owners (non-suspended) can update editable business, contact, photo,
       //   location, accessibility, and pending-edit fields without escalating status or
       //   verificationStatus to 'verified'/'active'/'approved' or changing ownerId.
+      // subscription_tier is never changed from a client, staff included: the
+      // plan is set by the backend once payments exist (audit SEC-06).
       allow update: if isModerator() ? (
-        areImmutableFieldsUnchanged(['ownerId', 'created_at', 'submittedAt']) &&
+        areImmutableFieldsUnchanged(['ownerId', 'created_at', 'submittedAt', 'subscription_tier']) &&
         isValidBusinessCore(request.resource.data)
       ) : (isRegisteredUser() ? isValidOwnerBusinessUpdate() : false);
 
@@ -1107,14 +1028,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Accessibility Reports (strictly for existing registered places in /places/{place_id})
+    // Accessibility Reports (strictly for existing registered places in /places/{place_id}).
+    // Moderator-verified active barriers ('verified') are readable on the place
+    // page so visitors see live warnings before they go; unreviewed/resolved
+    // reports remain restricted to staff, the reporter, and the place owner.
     match /accessibilityReports/{reportId} {
-      allow read: if isRegisteredUser() && (
-        isAdmin() ||
-        isModerator() ||
-        resource.data.createdBy == request.auth.uid ||
-        ('business_id' in resource.data &&
-         isBusinessOwnerOf(resource.data.business_id))
+      allow read: if resource.data.status == 'verified' || (
+        isRegisteredUser() && (
+          isAdmin() ||
+          isModerator() ||
+          resource.data.createdBy == request.auth.uid ||
+          ('business_id' in resource.data &&
+           isBusinessOwnerOf(resource.data.business_id))
+        )
       );
 
       allow create: if isRegisteredUser() &&
@@ -1175,13 +1101,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Reviews - strictly registered non-anonymous users only
+    // Reviews - published reviews are readable publicly; writes require
+    // registered non-anonymous non-suspended users.
     match /reviews/{reviewId} {
-      allow read: if isRegisteredUser() && (
-        resource.data.status == 'published' ||
-        resource.data.createdBy == request.auth.uid ||
-        isAdmin() ||
-        isModerator()
+      allow read: if resource.data.status == 'published' || (
+        isRegisteredUser() && (
+          resource.data.createdBy == request.auth.uid ||
+          isAdmin() ||
+          isModerator()
+        )
       );
 
       allow create: if isRegisteredUser() &&
@@ -1439,6 +1367,46 @@ service cloud.firestore {
         resource.data.ownerId == request.auth.uid || isAdmin()
       );
       allow write: if false;
+    }
+
+    // Community Photo Suggestions (registered users contribute entrance/ramp,
+    // elevator, or restroom photos for an existing place; staff review & publish).
+    match /placePhotoSuggestions/{suggestionId} {
+      allow create: if isRegisteredUser() &&
+        !isSuspendedUser() &&
+        request.resource.data.submittedBy == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.slot in ['entrance', 'elevator', 'restroom'] &&
+        'place_id' in request.resource.data &&
+        isNonEmptyString(request.resource.data.place_id, 128) &&
+        exists(/databases/$(database)/documents/places/$(request.resource.data.place_id)) &&
+        'photo_url' in request.resource.data &&
+        isNonEmptyString(request.resource.data.photo_url, 2000) &&
+        request.resource.data.photo_url.matches('^https://.*') &&
+        isOptionalString(request.resource.data, 'place_name', 240) &&
+        isOptionalString(request.resource.data, 'submitter_name', 120) &&
+        'created_at' in request.resource.data &&
+        request.resource.data.created_at is timestamp &&
+        !request.resource.data.keys().hasAny(['reviewed_by', 'reviewed_at']);
+
+      allow read: if isAdmin() ||
+        isModerator() ||
+        (isRegisteredUser() && resource.data.submittedBy == request.auth.uid);
+
+      allow update: if (isAdmin() || isModerator()) &&
+        areImmutableFieldsUnchanged(['submittedBy', 'place_id', 'slot', 'photo_url', 'created_at']) &&
+        request.resource.data.status in ['approved', 'rejected'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewed_by', 'reviewed_at'
+        ]);
+
+      allow delete: if isAdmin();
+    }
+
+    // Remote runtime configuration (e.g. appConfig/maps for hot-swappable map tile servers)
+    match /appConfig/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Verification codes & admin config - backend Admin SDK only.

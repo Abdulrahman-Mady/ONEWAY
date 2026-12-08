@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
-import '/core/constants/app_constants.dart';
+import '/core/maps/oneway_map_tile_layer.dart';
 import '/features/admin/admin_alerts.dart';
 import '/features/admin/field_verification.dart';
 import '/features/admin/owner_place_merge.dart';
@@ -2730,11 +2730,8 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
                           },
                         ),
                         children: [
-                          TileLayer(
-                            urlTemplate: AppConstants.mapTileUrlTemplate,
-                            userAgentPackageName:
-                                AppConstants.mapUserAgentPackage,
-                          ),
+                          const OnewayMapTileLayer(),
+                          const OnewayMapAttribution(),
                           MarkerLayer(
                             markers: [
                               Marker(
@@ -3022,7 +3019,14 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
             ),
           )
         else if (_segment == 2)
-          Expanded(child: _buildSubmissionsList(theme))
+          Expanded(
+            child: Column(
+              children: [
+                const _CommunityPhotoSuggestionsSection(),
+                Expanded(child: _buildSubmissionsList(theme)),
+              ],
+            ),
+          )
         else
           Expanded(
           child: StreamBuilder<QuerySnapshot>(
@@ -3322,51 +3326,57 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
         'updated_at': FieldValue.serverTimestamp(),
       };
 
-      String linkedPlaceId = '';
+      // Everything below is one atomic batch (audit DB-03): the place, the
+      // business status, the owner's profile and the notification are all
+      // written, or none is. Before, a failure part-way could leave a
+      // published place with a pending business, or an approved business
+      // whose owner never got the owner role.
+      final batch = FirebaseFirestore.instance.batch();
+
+      final placeRef = existingPlace != null
+          // Claimed or already linked place -> update it in place, no duplicate.
+          ? PlacesRecord.collection.doc(mergeTargetId)
+          // New place (or the claimed one was deleted meanwhile).
+          : PlacesRecord.collection.doc();
       if (existingPlace != null) {
-        // Claimed or already linked place -> update it in place, no duplicate.
-        linkedPlaceId = mergeTargetId;
-        await PlacesRecord.collection.doc(linkedPlaceId).set(
-              placePayload,
-              SetOptions(merge: true),
-            );
+        batch.set(placeRef, placePayload, SetOptions(merge: true));
       } else {
-        // New place (or the claimed one was deleted meanwhile).
         placePayload['photos'] = <String>[];
         placePayload['created_at'] = FieldValue.serverTimestamp();
-        final created = await PlacesRecord.collection.add(placePayload);
-        linkedPlaceId = created.id;
+        batch.set(placeRef, placePayload);
       }
+      final linkedPlaceId = placeRef.id;
 
-      await biz.reference.update({
+      batch.update(biz.reference, {
         'status': 'active',
         'has_pending_edits': false,
         'branch_place_ids': <String>{
           ...existingBranchIds,
-          if (linkedPlaceId.isNotEmpty) linkedPlaceId,
+          linkedPlaceId,
         }.toList(),
         'approved_at': FieldValue.serverTimestamp(),
         'updated_at': FieldValue.serverTimestamp(),
       });
 
       if (biz.ownerId.isNotEmpty) {
-        try {
-          final ownerRef = UsersRecord.collection.doc(biz.ownerId);
-          final ownerRole =
-              (await ownerRef.get()).data()?['role'] as String? ?? 'user';
-          // Never demote staff: an admin/moderator who also owns a place keeps
-          // their role (the business stays linked through ownerId).
-          final isStaff =
-              const ['admin', 'superAdmin', 'moderator'].contains(ownerRole);
-          await ownerRef.update({
-            if (!isStaff) 'role': 'businessOwner',
+        final ownerRef = UsersRecord.collection.doc(biz.ownerId);
+        final ownerSnap = await ownerRef.get();
+        final ownerRole = ownerSnap.data()?['role'] as String? ?? 'user';
+        // Staff who also own a place keep their role and are not touched:
+        // only a superAdmin may edit staff profiles (firestore.rules), and
+        // the business stays linked to them through ownerId.
+        final isStaff =
+            const ['admin', 'superAdmin', 'moderator'].contains(ownerRole);
+        if (ownerSnap.exists && !isStaff) {
+          batch.update(ownerRef, {
+            'role': 'businessOwner',
             'business_application_status': 'active',
             'has_uploaded_place': true,
             'updated_time': FieldValue.serverTimestamp(),
           });
-        } catch (_) {}
+        }
 
-        await FirebaseFirestore.instance.collection('notifications').add({
+        batch.set(FirebaseFirestore.instance.collection('notifications').doc(), {
           'userId': biz.ownerId,
           'title': 'تم اعتماد مكانك على ONEWAY ✓',
           'body':
@@ -3377,6 +3387,8 @@ class _PlacesManagementTabState extends State<_PlacesManagementTab> {
           'created_at': FieldValue.serverTimestamp(),
         });
       }
+
+      await batch.commit();
 
       PlacesRepository.instance.invalidateCache();
       if (mounted) {
@@ -4846,6 +4858,14 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
     return 'مستخدم عادي';
   }
 
+  static const _staffRoles = {'admin', 'superAdmin', 'moderator'};
+
+  bool get _isSuperAdmin => currentUserDocument?.role == 'superAdmin';
+
+  bool _canManageRole(String currentRole, String newRole) =>
+      _isSuperAdmin ||
+      (!_staffRoles.contains(currentRole) && !_staffRoles.contains(newRole));
+
   Future<void> _updateUserRole(UsersRecord user, String newRole) async {
     if (!currentUserIsAdmin) {
       if (!mounted) return;
@@ -4857,14 +4877,15 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
       );
       return;
     }
-    final isCurrentSuperAdmin = currentUserDocument?.role == 'superAdmin';
-    if (!isCurrentSuperAdmin &&
-        (user.role == 'superAdmin' || newRole == 'superAdmin')) {
+    // Same limit as firestore.rules: a regular admin manages regular accounts
+    // (user / businessOwner) only. Staff roles and staff accounts are
+    // superAdmin-only.
+    if (!_canManageRole(user.role, newRole)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
-            'تعديل أو تعيين صلاحية المدير العام (Super Admin) متاح للمدير العام فقط.',
+            'منح أو سحب صلاحيات الأدمن، أو تعديل حساب أحد أفراد فريق الإدارة، متاح للأدمن الرئيسي (Super Admin) فقط.',
           ),
           backgroundColor: FlutterFlowTheme.of(context).error,
         ),
@@ -4973,7 +4994,8 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    for (final opt in _roleOptions)
+                    for (final opt in _roleOptions.where(
+                        (o) => _canManageRole(user.role, o.value)))
                       if (opt.value != 'superAdmin' || isCurrentSuperAdmin)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
@@ -5056,7 +5078,7 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
 
   void _showPromoteByEmailDialog(List<UsersRecord> allUsers) {
     final emailCtrl = TextEditingController();
-    String targetRole = 'admin';
+    String targetRole = _isSuperAdmin ? 'admin' : 'businessOwner';
 
     showDialog<void>(
       context: context,
@@ -5092,13 +5114,14 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
                       labelText: 'الصلاحية المطلوبة',
                       border: OutlineInputBorder(),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'admin', child: Text('أدمن (Admin)')),
-                      DropdownMenuItem(
+                    items: [
+                      if (_isSuperAdmin)
+                        const DropdownMenuItem(
+                            value: 'admin', child: Text('أدمن (Admin)')),
+                      const DropdownMenuItem(
                           value: 'businessOwner',
                           child: Text('صاحب مكان')),
-                      DropdownMenuItem(
+                      const DropdownMenuItem(
                           value: 'user', child: Text('مستخدم عادي')),
                     ],
                     onChanged: (v) {
@@ -5401,6 +5424,241 @@ class _UsersManagementTabState extends State<_UsersManagementTab> {
                     ),
             ),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Admin moderation queue for community-contributed Entrance/Ramp, Elevator,
+/// and Restroom photos submitted directly from PlaceDetailPage.
+class _CommunityPhotoSuggestionsSection extends StatelessWidget {
+  const _CommunityPhotoSuggestionsSection();
+
+  static String _slotLabel(String slot) => switch (slot) {
+        'entrance' => 'المدخل / المنحدر',
+        'elevator' => 'المصعد',
+        'restroom' => 'دورة المياه المهيأة',
+        _ => slot,
+      };
+
+  static String _placeFieldForSlot(String slot) => switch (slot) {
+        'entrance' => 'entrance_photo_url',
+        'elevator' => 'elevator_photo_url',
+        'restroom' => 'restroom_photo_url',
+        _ => 'entrance_photo_url',
+      };
+
+  Future<void> _approve(
+    BuildContext context,
+    QueryDocumentSnapshot doc,
+    Map<String, dynamic> data,
+  ) async {
+    final placeId = (data['place_id'] as String?)?.trim() ?? '';
+    final slot = (data['slot'] as String?)?.trim() ?? 'entrance';
+    final photoUrl = (data['photo_url'] as String?)?.trim() ?? '';
+    if (placeId.isEmpty || photoUrl.isEmpty) return;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      batch.update(
+        PlacesRecord.collection.doc(placeId),
+        {
+          _placeFieldForSlot(slot): photoUrl,
+          'updated_at': FieldValue.serverTimestamp(),
+        },
+      );
+      batch.update(
+        doc.reference,
+        {
+          'status': 'approved',
+          'reviewed_by': currentUserUid,
+          'reviewed_at': FieldValue.serverTimestamp(),
+        },
+      );
+      await batch.commit();
+      PlacesRepository.instance.invalidateCache();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم اعتماد الصورة وإضافتها لبطاقة المكان بنجاح ✓'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر اعتماد الصورة: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _reject(BuildContext context, QueryDocumentSnapshot doc) async {
+    try {
+      await doc.reference.update({
+        'status': 'rejected',
+        'reviewed_by': currentUserUid,
+        'reviewed_at': FieldValue.serverTimestamp(),
+      });
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم رفض الصورة المقترحة.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر رفض الصورة: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('placePhotoSuggestions')
+          .where('status', isEqualTo: 'pending')
+          .limit(20)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final docs = snapshot.data!.docs;
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.primary.withValues(alpha: 0.3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.add_a_photo_rounded,
+                      color: theme.primary, size: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    'صور مداخل ومرافق مقترحة من المجتمع (${docs.length})',
+                    style: theme.titleSmall.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: theme.primaryText,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 144,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: docs.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) {
+                    final doc = docs[index];
+                    final data = doc.data() as Map<String, dynamic>? ?? {};
+                    final placeName =
+                        (data['place_name'] as String?)?.trim() ?? 'مكان';
+                    final slot = (data['slot'] as String?)?.trim() ?? 'entrance';
+                    final photoUrl = (data['photo_url'] as String?)?.trim() ?? '';
+                    return Container(
+                      width: 240,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: theme.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: theme.outlineVariant),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: photoUrl.isNotEmpty
+                                ? Image.network(
+                                    photoUrl,
+                                    width: 78,
+                                    height: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Container(
+                                      width: 78,
+                                      color: theme.surfaceVariant,
+                                      child: const Icon(
+                                          Icons.broken_image_outlined),
+                                    ),
+                                  )
+                                : Container(
+                                    width: 78,
+                                    color: theme.surfaceVariant,
+                                    child: const Icon(Icons.photo_outlined),
+                                  ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  placeName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.bodySmall.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _slotLabel(slot),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.bodySmall.copyWith(
+                                    color: theme.primary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 4),
+                                          minimumSize: const Size(0, 32),
+                                        ),
+                                        onPressed: () =>
+                                            _approve(context, doc, data),
+                                        child: const Text('اعتماد',
+                                            style: TextStyle(fontSize: 11.5)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    IconButton.outlined(
+                                      tooltip: 'رفض',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => _reject(context, doc),
+                                      icon: const Icon(Icons.close_rounded,
+                                          size: 16),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
