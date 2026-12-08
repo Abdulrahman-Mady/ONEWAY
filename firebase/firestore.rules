@@ -1109,6 +1109,17 @@ service cloud.firestore {
       );
 
       allow delete: if isAdmin();
+
+      // The reporter's name and GPS position, moved here by the server when
+      // a report is verified (public), so the public document carries only
+      // the barrier itself (audit PRIV-02). Staff and the reporter read it.
+      match /private/{docId} {
+        allow read: if isRegisteredUser() && (
+          isModerator() ||
+          get(/databases/$(database)/documents/accessibilityReports/$(reportId)).data.get('createdBy', '') == request.auth.uid
+        );
+        allow write: if false;
+      }
     }
 
     // Reviews - published reviews are readable publicly; writes require
@@ -1126,7 +1137,8 @@ service cloud.firestore {
         request.resource.data.createdBy == request.auth.uid &&
         request.resource.data.status == 'published' &&
         !isSuspendedUser() &&
-        isValidReview(request.resource.data);
+        isValidReview(request.resource.data) &&
+        exists(/databases/$(database)/documents/places/$(request.resource.data.place_id));
 
       allow update: if isRegisteredUser() && isValidReview(request.resource.data) && (
         (resource.data.createdBy == request.auth.uid &&

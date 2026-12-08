@@ -20,6 +20,7 @@ import '/backend/schema/places_record.dart';
 import '/backend/schema/reviews_record.dart';
 import '/features/accessibility/accessibility_score.dart';
 import '/features/discovery/place_share_service.dart';
+import '/features/discovery/review_service.dart';
 import '/features/moderation/moderation_service.dart';
 import '/features/moderation/report_content_sheet.dart';
 import '/l10n/app_strings.dart';
@@ -589,24 +590,22 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                             }
                             setModalState(() => submitting = true);
                             try {
-                              await ReviewsRecord.collection.add({
-                                'place_id': widget.place.reference.id,
-                                'createdBy': currentUserUid,
-                                'user_name': currentUserDisplayName.isNotEmpty
-                                    ? currentUserDisplayName
-                                    : 'مستخدم ONEWAY',
-                                'rating': selectedRating,
-                                'comment': commentController.text.trim(),
-                                'status': 'published',
-                                'created_at': FieldValue.serverTimestamp(),
-                              });
+                              final updated = await ReviewService.submit(
+                                placeId: widget.place.reference.id,
+                                uid: currentUserUid,
+                                userName: ReviewService.publicName(
+                                    currentUserDisplayName),
+                                rating: selectedRating,
+                                comment: commentController.text.trim(),
+                              );
                               AnalyticsService.instance.logReviewSubmitted(
                                 placeId: widget.place.reference.id,
                                 rating: selectedRating,
                               );
                               if (ctx.mounted) Navigator.pop(ctx);
-                              _showMessage(
-                                  'تم إضافة تقييمك بنجاح. شكراً لمساهمتك!');
+                              _showMessage(updated
+                                  ? 'تم تحديث تقييمك لهذا المكان. شكراً لمساهمتك!'
+                                  : 'تم إضافة تقييمك بنجاح. شكراً لمساهمتك!');
                             } catch (e) {
                               setModalState(() => submitting = false);
                               final denied = e is FirebaseException &&

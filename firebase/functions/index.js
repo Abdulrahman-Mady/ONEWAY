@@ -353,62 +353,76 @@ const fieldVisitFunctions = createFieldVisitFunctions({ functions, db, FieldValu
 exports.recordFieldVisit = fieldVisitFunctions.recordFieldVisit;
 exports.revokeFieldVisit = fieldVisitFunctions.revokeFieldVisit;
 
+// Personal data (audit PRIV-01 / PRIV-02): see privacy.js.
+const {
+  purgeUserData,
+  needsScrub,
+  scrubVerifiedReport,
+  scrubAllVerifiedReports,
+} = require("./privacy");
+const { aggregateRatings } = require("./reviews");
+
+function defaultBucket() {
+  try {
+    return admin.storage().bucket();
+  } catch (_) {
+    return null;
+  }
+}
+
+// Also runs when an account is deleted from the console; repeating the purge
+// after deleteMyAccount is harmless.
 exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
   const uid = user.uid;
-  const cols = ["favorites", "notifications", "emergencyContacts"];
-  for (const col of cols) {
-    const snap = await db.collection(col).where("userId", "==", uid).get();
-    if (!snap.empty) {
-      const batch = db.batch();
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-  }
-  await db.collection("users").doc(uid).delete().catch(() => {});
+  const counts = await purgeUserData({ db, FieldValue, bucket: defaultBucket(), uid });
   await writeAuditLog({
     actorUid: uid,
     action: "auth_user_deleted_and_purged",
     targetUid: uid,
+    metadata: counts,
   });
 });
 
-// Atomic account & personal data deletion callable (avoids partial client scrub on requires-recent-login)
+// Account & personal data deletion requested from the app.
 exports.deleteMyAccount = functions.https.onCall(async (_data, context) => {
   if (!context.auth?.uid) {
     throw new functions.https.HttpsError("unauthenticated", "Authentication is required.");
   }
   const uid = context.auth.uid;
-  const cols = ["favorites", "notifications", "emergencyContacts"];
-  for (const col of cols) {
-    const snap = await db.collection(col).where("userId", "==", uid).get();
-    if (!snap.empty) {
-      const batch = db.batch();
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-  }
-  // The user's own block list and the reports they filed.
-  for (const [col, field] of [["userBlocks", "blocker_id"], ["contentReports", "reporter_id"]]) {
-    const snap = await db.collection(col).where(field, "==", uid).get();
-    if (!snap.empty) {
-      const batch = db.batch();
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-  }
-  await db.collection("users").doc(uid).delete().catch(() => {});
-  await db.collection("assistantUsage").doc(uid).delete().catch(() => {});
-  await db.collection("assistantLiveUsage").doc(uid).delete().catch(() => {});
+  const counts = await purgeUserData({ db, FieldValue, bucket: defaultBucket(), uid });
   await admin.auth().deleteUser(uid);
   await writeAuditLog({
     actorUid: uid,
     action: "self_account_deleted",
     targetUid: uid,
+    metadata: counts,
   });
   return { success: true, deleted: true };
 });
 
-// Automatically aggregate community review ratings onto places/{placeId}
+// A report becomes public when verified: move the reporter's details out of
+// the public document first (PRIV-02).
+exports.onAccessibilityReportWritten = functions.firestore
+  .document("accessibilityReports/{reportId}")
+  .onWrite(async (change) => {
+    if (!change.after.exists || !needsScrub(change.after.data())) return null;
+    await scrubVerifiedReport(db, FieldValue, change.after.ref);
+    return null;
+  });
+
+// Safety net and one-time backfill for reports verified before the trigger.
+exports.scrubPublicReportsDaily = functions.pubsub
+  .schedule("every 24 hours")
+  .onRun(async () => {
+    const scrubbed = await scrubAllVerifiedReports(db, FieldValue);
+    if (scrubbed > 0) {
+      functions.logger.info("Moved reporter details out of public reports", { scrubbed });
+    }
+    return null;
+  });
+
+// Aggregate community review ratings onto places/{placeId}; one person
+// counts once per place (SEC-07, reviews.js).
 exports.onReviewWritten = functions.firestore
   .document("reviews/{reviewId}")
   .onWrite(async (change) => {
@@ -423,18 +437,11 @@ exports.onReviewWritten = functions.firestore
       .where("status", "==", "published")
       .get();
 
-    let count = 0;
-    let total = 0;
-    snap.docs.forEach((d) => {
-      const r = Number(d.data()?.rating);
-      if (!Number.isNaN(r) && r >= 1 && r <= 5) {
-        total += r;
-        count += 1;
-      }
-    });
-    const avg = count > 0 ? Number((total / count).toFixed(2)) : 0;
+    const { average, count } = aggregateRatings(
+      snap.docs.map((d) => ({ id: d.id, data: d.data() })),
+    );
     await db.collection("places").doc(placeId).update({
-      rating: avg,
+      rating: average,
       review_count: count,
       updated_at: FieldValue.serverTimestamp(),
     }).catch(() => {});

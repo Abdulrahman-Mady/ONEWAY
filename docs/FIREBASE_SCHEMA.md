@@ -56,8 +56,15 @@ firebase functions:config:set oneway.initial_admin_email="bdalrhmnmady93@gmail.c
 3. Deploy backend and security configuration:
 
 ```powershell
-firebase deploy --only functions,firestore:rules,firestore:indexes,storage --project oneway-f665d
+cd firebase
+npm --prefix rules-tests test
+firebase deploy --only firestore:rules,firestore:indexes,storage --project oneway-f665d
+powershell -File deploy-functions.ps1
 ```
+
+Never deploy functions with a bare `--only functions`: it publishes every
+export of `index.js` and deletes deployed functions it no longer exports.
+`deploy-functions.ps1` deploys only `functions/deploy-allowlist.json`.
 
 4. Sign in as that account and invoke `bootstrapInitialSuperAdmin` once from a trusted admin setup screen or Firebase Functions shell, then refresh the Firebase ID token (sign out/in).
 

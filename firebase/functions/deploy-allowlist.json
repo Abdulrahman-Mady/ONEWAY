@@ -4,12 +4,14 @@
     "assistantQuery",
     "createLiveAssistantSession",
     "deleteMyAccount",
+    "onAccessibilityReportWritten",
     "onNotificationCreated",
     "onReviewWritten",
     "onUserDeleted",
     "onUserRoleChanged",
     "placeSharePage",
     "recordFieldVisit",
-    "revokeFieldVisit"
+    "revokeFieldVisit",
+    "scrubPublicReportsDaily"
   ]
 }

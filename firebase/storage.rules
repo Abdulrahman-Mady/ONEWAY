@@ -20,9 +20,12 @@ service firebase.storage {
       allow read: if signedIn() && request.auth.uid == userId;
       allow write: if signedIn() && request.auth.uid == userId && isImage() && underFiveMb();
     }
-    // Barrier report evidence photos (readable by signed-in reviewers/owners)
+    // Barrier report evidence photos. Only the reporter reads them through
+    // the SDK; staff and place pages use the download links saved in the
+    // report, and those links stop working when the files are deleted with
+    // the account (audit SEC-08).
     match /reports/{userId}/{reportId}/{fileName} {
-      allow read: if signedIn();
+      allow read: if signedIn() && request.auth.uid == userId;
       allow write: if signedIn() && request.auth.uid == userId && isImage() && underFiveMb();
     }
     match /places/{placeId}/{fileName} {

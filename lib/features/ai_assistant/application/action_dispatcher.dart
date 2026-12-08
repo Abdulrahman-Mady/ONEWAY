@@ -9,7 +9,6 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/accessibility_reports_record.dart';
 import '/backend/schema/favorites_record.dart';
 import '/backend/schema/places_record.dart';
-import '/backend/schema/reviews_record.dart';
 import '/core/analytics/analytics_service.dart';
 import '/core/constants/feature_flags.dart';
 import '/core/utils/arabic_normalizer.dart';
@@ -19,6 +18,7 @@ import '/features/discovery/places_repository.dart';
 import '/features/emergency/emergency_service.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/main.dart';
+import '/features/discovery/review_service.dart';
 import '../data/gemini_live_client.dart';
 import '../domain/assistant_message.dart';
 import '../domain/assistant_state.dart';
@@ -952,17 +952,13 @@ class OneWayActionDispatcher {
           );
 
         case 'submit_review':
-          await ReviewsRecord.collection.add({
-            'place_id': p['place_id'],
-            'createdBy': uid,
-            'user_name': currentUserDisplayName.isNotEmpty
-                ? currentUserDisplayName
-                : 'مستخدم ONEWAY',
-            'rating': p['rating'],
-            'comment': p['comment'],
-            'status': 'published',
-            'created_at': FieldValue.serverTimestamp(),
-          }).timeout(const Duration(seconds: 12));
+          await ReviewService.submit(
+            placeId: p['place_id'] as String,
+            uid: uid,
+            userName: ReviewService.publicName(currentUserDisplayName),
+            rating: p['rating'] as num,
+            comment: p['comment'] as String,
+          );
           AnalyticsService.instance.logReviewSubmitted(
             placeId: p['place_id'] as String,
             rating: (p['rating'] as int).toDouble(),

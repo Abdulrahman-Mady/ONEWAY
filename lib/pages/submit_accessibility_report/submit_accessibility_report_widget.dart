@@ -23,6 +23,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:material_ui/material_ui.dart';
 import 'submit_accessibility_report_model.dart';
+import '/features/discovery/review_service.dart';
 export 'submit_accessibility_report_model.dart';
 
 /// Submit an accessibility barrier report STRICTLY for an existing registered
@@ -803,11 +804,8 @@ class _SubmitAccessibilityReportWidgetState
         if (targetPlace.businessId.trim().isNotEmpty)
           'business_id': targetPlace.businessId.trim(),
         'createdBy': currentUserUid,
-        'user_name': currentUserDisplayName.isNotEmpty
-            ? currentUserDisplayName
-            : (currentUserEmail.isNotEmpty
-                ? currentUserEmail
-                : 'مستخدم ONEWAY'),
+        // Never the email: verified reports are public (PRIV-02).
+        'user_name': ReviewService.publicName(currentUserDisplayName),
         'problemCategory': category,
         'description': desc,
         'photo_urls': uploadedUrls,
