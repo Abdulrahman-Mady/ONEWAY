@@ -662,7 +662,7 @@ service cloud.firestore {
           'admin_action', 'resolved_by', 'resolved_at'
         ]) &&
         isNonEmptyString(data.reporter_id, 128) &&
-        data.target_type in ['review', 'user', 'place'] &&
+        data.target_type in ['review', 'user', 'place', 'aiResponse'] &&
         isNonEmptyString(data.target_id, 128) &&
         data.target_owner_id is string && data.target_owner_id.size() <= 128 &&
         isOptionalString(data, 'place_id', 128) &&
@@ -684,7 +684,12 @@ service cloud.firestore {
               get(/databases/$(database)/documents/reviews/$(data.target_id)).data.get('createdBy', '') == data.target_owner_id) ||
              (data.target_type == 'user' && data.target_owner_id == data.target_id) ||
              (data.target_type == 'place' && data.target_owner_id == '' &&
-              exists(/databases/$(database)/documents/places/$(data.target_id)));
+              exists(/databases/$(database)/documents/places/$(data.target_id))) ||
+             // An AI assistant answer: no author, the text is the snapshot
+             // (Google Play AI-Generated Content policy).
+             (data.target_type == 'aiResponse' && data.target_owner_id == '' &&
+              data.get('content_snapshot', '') is string &&
+              data.get('content_snapshot', '').size() > 0);
     }
 
     function isValidUserBlock(data) {

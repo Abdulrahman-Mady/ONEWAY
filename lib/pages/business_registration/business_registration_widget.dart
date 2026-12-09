@@ -943,6 +943,7 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
                               : Icons.arrow_forward_rounded,
                           color: Colors.white,
                           size: 22,
+                          semanticLabel: isEn ? 'Back' : 'رجوع',
                         ),
                       ),
                     ),

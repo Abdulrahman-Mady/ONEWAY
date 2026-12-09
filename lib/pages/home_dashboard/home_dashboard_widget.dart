@@ -1440,8 +1440,8 @@ class _SearchBar extends StatelessWidget {
               GestureDetector(
                 onTap: onMicTap,
                 child: Container(
-                  width: 42,
-                  height: 42,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: theme.primary,
                     shape: BoxShape.circle,
@@ -1457,6 +1457,7 @@ class _SearchBar extends StatelessWidget {
                     Icons.mic_rounded,
                     color: Colors.white,
                     size: 22,
+                    semanticLabel: 'المساعد الصوتي',
                   ),
                 ),
               ),

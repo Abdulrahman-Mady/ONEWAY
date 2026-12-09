@@ -550,7 +550,7 @@ class _FavoriteButtonState extends State<_FavoriteButton>
           child: child,
         );
       },
-      child: Material(
+      child: Semantics(button: true, toggled: _isFavorite, label: _isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة', excludeSemantics: true, child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: _toggleFavorite,
@@ -570,7 +570,7 @@ class _FavoriteButtonState extends State<_FavoriteButton>
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

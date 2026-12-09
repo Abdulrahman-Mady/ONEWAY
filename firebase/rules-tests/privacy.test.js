@@ -97,3 +97,15 @@ test("the app's one-review-per-place id works for create and edit", async () => 
     created_at: firebase.firestore.FieldValue.serverTimestamp(),
   }));
 });
+
+test("users can report an AI assistant answer; it needs the answer text", async () => {
+  const report = (extra = {}) => ({
+    reporter_id: "reporter", target_type: "aiResponse", target_id: "m_12",
+    target_owner_id: "", reason: "offensive", status: "open",
+    content_snapshot: "رد غير لائق", created_at: firebase.firestore.FieldValue.serverTimestamp(),
+    ...extra,
+  });
+  await assertSucceeds(as("reporter").collection("contentReports").add(report()));
+  await assertFails(as("reporter").collection("contentReports").add(report({ content_snapshot: "" })));
+  await assertFails(as("reporter").collection("contentReports").add(report({ target_owner_id: "other" })));
+});

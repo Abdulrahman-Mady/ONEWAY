@@ -556,14 +556,14 @@ class _SOSActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
-    return Material(
+    return Semantics(button: true, label: 'رجوع', excludeSemantics: true, child: Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          width: 40,
-          height: 40,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: theme.onError.withValues(alpha: 0.15),
             shape: BoxShape.circle,
@@ -572,7 +572,7 @@ class _SOSActionButton extends StatelessWidget {
           child: Icon(icon, color: theme.onError, size: 22),
         ),
       ),
-    );
+    ));
   }
 }
 

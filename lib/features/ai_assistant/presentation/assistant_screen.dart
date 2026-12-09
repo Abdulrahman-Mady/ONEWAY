@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '/app_state.dart';
 import '/core/theme/oneway_theme.dart';
+import '/features/moderation/moderation_service.dart' show ReportTarget;
+import '/features/moderation/report_content_sheet.dart';
 import '../application/assistant_controller.dart';
 import '../domain/assistant_message.dart';
 import '../domain/assistant_state.dart';
@@ -495,6 +497,34 @@ class _MessageBubble extends StatelessWidget {
               if (message.places.isNotEmpty)
                 ...message.places.map(
                   (item) => PlaceResultCard(item: item, isEnglish: isEnglish),
+                ),
+              // Every AI answer can be reported (Google Play AI-Generated
+              // Content policy); reports reach the moderation tab.
+              if (!message.isUser &&
+                  !message.isStreaming &&
+                  message.text.trim().isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    key: ValueKey('report_ai_${message.id}'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 40),
+                      foregroundColor: scheme.onSurfaceVariant,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => showReportContentSheet(
+                      context,
+                      ReportTarget.aiResponse(
+                        messageId: message.id,
+                        text: message.text,
+                      ),
+                    ),
+                    icon: const Icon(Icons.flag_outlined, size: 16),
+                    label: Text(
+                      isEnglish ? 'Report answer' : 'الإبلاغ عن الرد',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
                 ),
             ],
           ),

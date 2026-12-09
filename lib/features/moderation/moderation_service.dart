@@ -4,7 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 /// What a user can report from inside the app.
-enum ReportTargetType { review, user, place }
+/// `aiResponse`: an answer of the AI assistant, reportable as Google Play's
+/// AI-Generated Content policy requires.
+enum ReportTargetType { review, user, place, aiResponse }
 
 /// Reasons offered in the report sheet.
 ///
@@ -84,9 +86,22 @@ class ReportTarget {
         label: name,
       );
 
+  /// An answer of the AI assistant (no author; the text is kept as the
+  /// snapshot so moderators see exactly what was said).
+  factory ReportTarget.aiResponse({
+    required String messageId,
+    required String text,
+  }) =>
+      ReportTarget(
+        type: ReportTargetType.aiResponse,
+        id: messageId,
+        snapshot: text,
+        label: 'رد المساعد الذكي',
+      );
+
   final ReportTargetType type;
 
-  /// Review id, user uid or place id.
+  /// Review id, user uid, place id or assistant message id.
   final String id;
 
   /// Uid of the person who wrote the content ('' for places).
