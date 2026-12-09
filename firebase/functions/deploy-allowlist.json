@@ -1,0 +1,17 @@
+{
+  "_comment": "Functions that may be deployed. Deploy with firebase/deploy-functions.ps1, never with a bare 'firebase deploy --only functions'. In index.js but not listed (live in production, admin/superAdmin-only, to be reviewed before redeploying): onUserCreated, claimDesignatedAdminRole, addAllowedAdminEmail, removeAllowedAdminEmail, listAllowedAdminEmails, bootstrapInitialSuperAdmin, setUserRole, suspendBusiness, onBusinessStatusChange. Removed from code and production on 2026-12-08: onBusinessCreated, setUserRoleByAdmin, approveBusinessApplication, rejectBusinessApplication.",
+  "functions": [
+    "assistantQuery",
+    "createLiveAssistantSession",
+    "deleteMyAccount",
+    "onAccessibilityReportWritten",
+    "onNotificationCreated",
+    "onReviewWritten",
+    "onUserDeleted",
+    "onUserRoleChanged",
+    "placeSharePage",
+    "recordFieldVisit",
+    "revokeFieldVisit",
+    "scrubPublicReportsDaily"
+  ]
+}

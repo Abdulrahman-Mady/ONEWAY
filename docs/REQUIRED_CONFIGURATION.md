@@ -13,7 +13,7 @@ cd firebase
 firebase deploy --only firestore:rules,firestore:indexes,storage
 ```
 
-4. Do not deploy the placeholder function as a user-data deletion solution. Implement and test retention/deletion policy first.
+4. Account deletion is implemented in `firebase/functions/privacy.js` (`deleteMyAccount` and `onUserDeleted`): private data and files are deleted, public reviews, barrier reports and suggestions are anonymised. Deploy functions only with `firebase/deploy-functions.ps1`.
 
 ## Google Maps and device location
 

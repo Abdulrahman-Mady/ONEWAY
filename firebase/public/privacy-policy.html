@@ -4,28 +4,45 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>سياسة الخصوصية — ONEWAY Privacy Policy</title>
-  <style>
-    :root { --navy: #0B2239; --teal: #1A9E96; --bg: #F6F8FA; --card: #FFFFFF; --text: #1B2A3A; --muted: #5C6B7A; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Cairo", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.75; }
-    header { background: linear-gradient(135deg, var(--navy), var(--teal)); color: #fff; padding: 36px 20px; text-align: center; }
-    header h1 { margin: 0 0 6px; font-size: 1.8rem; }
-    header p { margin: 0; opacity: 0.9; font-size: 0.95rem; }
-    main { max-width: 820px; margin: -20px auto 48px; padding: 0 16px; }
-    .card { background: var(--card); border-radius: 16px; padding: 24px; margin-bottom: 16px; box-shadow: 0 4px 18px rgba(11,34,57,0.06); }
-    h2 { color: var(--navy); margin-top: 0; font-size: 1.15rem; border-bottom: 2px solid #E8F4F3; padding-bottom: 8px; }
-    .en { direction: ltr; text-align: left; }
-    a { color: var(--teal); font-weight: 600; }
-    footer { text-align: center; color: var(--muted); padding: 20px; font-size: 0.85rem; }
-  </style>
+  <meta name="theme-color" content="#071726" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/img/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header>
-    <h1>ONEWAY — مصر بدون عوائق</h1>
-    <p>سياسة الخصوصية | Privacy Policy — آخر تحديث: 30 نوفمبر 2026</p>
+  <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/" aria-label="ONEWAY — الصفحة الرئيسية">
+        <img src="/img/icon-192.png" alt="" width="40" height="40" />
+        <span>ONE<b>WAY</b></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="القائمة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="روابط الموقع">
+        <a href="/">الرئيسية</a>
+        <a href="/privacy-policy" aria-current="page">سياسة الخصوصية</a>
+        <a href="/terms">شروط الاستخدام</a>
+        <a href="/delete-account">حذف الحساب</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <section class="card">
+
+  <div class="page-hero">
+    <div class="container">
+      <h1>سياسة الخصوصية</h1>
+      <p>Privacy Policy — آخر تحديث: ديسمبر 2026</p>
+    </div>
+  </div>
+
+  <main id="main" tabindex="-1">
+    <article class="doc">
+    <section>
       <h2>1. البيانات التي نجمعها</h2>
       <p>يجمع تطبيق <strong>ONEWAY</strong> البيانات اللازمة لتشغيل الخدمة ومساعدة مستخدمي الكراسي المتحركة وكبار السن وذوي الإعاقة في الوصول إلى الأماكن المهيأة:</p>
       <ul>
@@ -34,12 +51,12 @@
         <li><strong>الموقع الجغرافي:</strong> يُستخدم فقط أثناء استخدام التطبيق لعرض الأماكن القريبة، أو لمشاركة موقعك عند طلبك في حالات الطوارئ (SOS). لا يتم تتبع موقعك في الخلفية.</li>
         <li><strong>المحتوى الذي تنشره:</strong> التقييمات والمراجعات، بلاغات العوائق، الأماكن التي تقترحها، والصور التي تختار رفعها معها.</li>
         <li><strong>أصحاب الأماكن:</strong> بيانات المكان التي تسجلها (الاسم، العنوان، رقم التواصل، الصور، ومزايا الإتاحة).</li>
-        <li><strong>الميكروفون:</strong> يُستخدم فقط عند الضغط على زر المساعد الصوتي. تحويل الصوت إلى نص تقوم به خدمة التعرف على الكلام في جهازك، ولا نخزّن أي تسجيلات صوتية.</li>
+        <li><strong>الميكروفون والمساعد الصوتي:</strong> يُستخدم الميكروفون فقط أثناء جلسة المساعد الصوتي التي تبدأها بنفسك. يُرسَل صوتك مباشرة وبشكل مشفّر إلى خدمة Google Gemini لفهم طلبك والرد عليه بالصوت، ولا يحتفظ ONEWAY بأي تسجيل صوتي. تقدر تستخدم المساعد بالكتابة بدل الصوت، وتقدر تبلّغ عن أي رد غير مناسب من زر «الإبلاغ عن الرد».</li>
         <li><strong>بيانات التشغيل والأعطال:</strong> إحصاءات استخدام مجمّعة، وتقارير الأعطال والأداء، ومعرّفات التطبيق والإشعارات (Firebase Analytics وCrashlytics وPerformance وCloud Messaging) لتحسين ثبات التطبيق وإرسال الإشعارات. يمكنك إيقاف التحليلات من <strong>الإعدادات</strong>.</li>
       </ul>
     </section>
 
-    <section class="card">
+    <section>
       <h2>2. استخدام البيانات ومشاركتها</h2>
       <p>نستخدم بياناتك لتشغيل حسابك، عرض الأماكن المهيأة وتخصيصها لاحتياجاتك، حفظ مفضلاتك، مراجعة البلاغات، إرسال الإشعارات، وتحسين دقة خريطة الإتاحة وثبات التطبيق.</p>
       <ul>
@@ -51,28 +68,29 @@
       </ul>
     </section>
 
-    <section class="card">
+    <section>
       <h2>3. الاحتفاظ بالبيانات وحذفها</h2>
-      <p>نحتفظ ببياناتك طالما حسابك نشط. يمكنك حذف حسابك وبياناتك الشخصية في أي وقت من داخل التطبيق عبر: <strong>الإعدادات ← حذف الحساب والبيانات نهائياً</strong>، أو باتباع الإرشادات في صفحة <a href="delete-account.html">طلب حذف الحساب والبيانات</a>.</p>
+      <p>نحتفظ ببياناتك طالما حسابك نشط. يمكنك حذف حسابك وبياناتك الشخصية في أي وقت من داخل التطبيق عبر: <strong>الإعدادات ← حذف الحساب والبيانات نهائياً</strong>، أو باتباع الإرشادات في صفحة <a href="/delete-account">طلب حذف الحساب والبيانات</a>.</p>
       <p>قد تبقى المراجعات وبلاغات العوائق العامة التي نشرتها لخدمة المجتمع؛ ويمكنك طلب حذفها أو إزالة اسمك منها عبر البريد أدناه، ويتم ذلك خلال 7 أيام عمل.</p>
     </section>
 
-    <section class="card">
+    <section>
       <h2>4. الفئة العمرية</h2>
       <p>التطبيق مخصص لمن هم في سن <strong>18 عاماً فأكثر</strong>، ولا نجمع عن قصد بيانات أطفال.</p>
     </section>
 
-    <section class="card">
+    <section>
       <h2>5. التواصل معنا</h2>
       <p>لأي استفسار يتعلق بالخصوصية أو البيانات أو الدعم الفني:</p>
       <ul>
-        <li><strong>البريد الإلكتروني:</strong> <a href="mailto:bdalrhmnmady93@gmail.com">bdalrhmnmady93@gmail.com</a></li>
+        <li><strong>البريد الإلكتروني للدعم والخصوصية:</strong> <a href="mailto:support@onewayegypt.org">support@onewayegypt.org</a></li>
+        <li><strong>أصحاب الأماكن والشراكات:</strong> <a href="mailto:business@onewayegypt.org">business@onewayegypt.org</a></li>
         <li><strong>واتساب الدعم المباشر:</strong> <a href="https://wa.me/201023266750">01023266750</a></li>
       </ul>
       <p>قد نحدّث هذه السياسة، وسيظهر تاريخ آخر تحديث أعلى الصفحة.</p>
     </section>
 
-    <section class="card en">
+    <section class="en-block">
       <h2>English Summary — Privacy Policy</h2>
       <p><strong>ONEWAY (Barrier-Free Egypt)</strong> helps wheelchair users, seniors, people with disabilities and caregivers find accessible places in Egypt. We collect:</p>
       <ul>
@@ -80,14 +98,42 @@
         <li><strong>Accessibility needs:</strong> your mobility type and chosen access needs, used to personalise place scores.</li>
         <li><strong>Location (in use only):</strong> to show nearby places or, when you trigger SOS, to share your location. No background tracking.</li>
         <li><strong>Content you post:</strong> reviews, barrier reports, place suggestions and any photos you choose to upload; business owners also provide their place details.</li>
-        <li><strong>Microphone:</strong> only when you tap the voice assistant; speech-to-text runs on your device's speech service and we never store recordings.</li>
+        <li><strong>Microphone and voice assistant:</strong> used only during a voice assistant session you start. Your voice is streamed, encrypted, directly to Google's Gemini service to understand and answer your request by voice; ONEWAY never stores recordings. You can type instead of speaking, and report any inappropriate answer with "Report answer".</li>
         <li><strong>Usage &amp; diagnostics:</strong> aggregated analytics, crash and performance reports, app instance and push-notification identifiers (Firebase Analytics, Crashlytics, Performance, Cloud Messaging). You can turn analytics off in Settings.</li>
       </ul>
       <p>We never sell personal data and show no ads. Data is stored and processed by Google Firebase as our service provider and encrypted in transit. AI assistant questions may be processed by Google's Gemini service solely to generate an answer. Reviews and reports you publish are visible to other users with your display name. SOS sends your location only to contacts you choose.</p>
-      <p>Delete your account and personal data any time in-app via <strong>Settings → Permanently Delete Account &amp; Data</strong>, or see the <a href="delete-account.html">Account Deletion Instructions</a>. Public reviews and reports may remain; email us to have them removed or anonymised (within 7 business days). The app is intended for users aged 18+.</p>
-      <p>Contact: <a href="mailto:bdalrhmnmady93@gmail.com">bdalrhmnmady93@gmail.com</a> or WhatsApp <a href="https://wa.me/201023266750">+20 102 326 6750</a>.</p>
+      <p>Delete your account and personal data any time in-app via <strong>Settings → Permanently Delete Account &amp; Data</strong>, or see the <a href="/delete-account">Account Deletion Instructions</a>. Public reviews and reports may remain; email us to have them removed or anonymised (within 7 business days). The app is intended for users aged 18+.</p>
+      <p>Contact: <a href="mailto:support@onewayegypt.org">support@onewayegypt.org</a> (Support &amp; Privacy), <a href="mailto:business@onewayegypt.org">business@onewayegypt.org</a> (Business), or WhatsApp <a href="https://wa.me/201023266750">+20 102 326 6750</a>.</p>
     </section>
+      </article>
   </main>
-  <footer>© 2026 ONEWAY Egypt. All rights reserved.</footer>
+    <footer class="site-footer">
+    <div class="container">
+      <div class="cols">
+        <div>
+          <a class="brand" href="/"><img src="/img/icon-192.png" alt="" width="40" height="40" /><span>ONE<b>WAY</b></span></a>
+          <p style="margin-top:12px">دليل الأماكن المهيأة لمستخدمي الكراسي المتحركة وكبار السن في مصر.</p>
+        </div>
+        <div>
+          <h3>روابط</h3>
+          <ul>
+            <li><a href="/privacy-policy">سياسة الخصوصية</a></li>
+            <li><a href="/terms">شروط الاستخدام</a></li>
+            <li><a href="/delete-account">حذف الحساب والبيانات</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>تواصل معنا</h3>
+          <ul>
+            <li><a href="mailto:support@onewayegypt.org">support@onewayegypt.org</a></li>
+            <li><a href="mailto:business@onewayegypt.org">business@onewayegypt.org</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="disclaimer">ONEWAY تطبيق مستقل لا يمثل أي جهة حكومية ولا يتبعها، ولا يقدّم خدمات حكومية. © 2026 ONEWAY Egypt.</p>
+    </div>
+  </footer>
+
+  <script src="/site.js" defer></script>
 </body>
 </html>

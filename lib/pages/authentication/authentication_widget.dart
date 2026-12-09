@@ -196,7 +196,38 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                           const SizedBox(height: 24),
                           // Social login
                           _buildSocialLogin(theme),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 16),
+                          // Guest browse mode CTA — explore places & maps immediately without a login wall
+                          OutlinedButton.icon(
+                            key: const Key('guest_browse_button'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 50),
+                              side: BorderSide(
+                                color: theme.primary.withValues(alpha: 0.6),
+                                width: 1.5,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                    theme.designToken.radius.xl),
+                              ),
+                            ),
+                            onPressed: () => context
+                                .goNamed(HomeDashboardWidget.routeName),
+                            icon: Icon(Icons.explore_outlined,
+                                color: theme.primary),
+                            label: Text(
+                              S.t(
+                                context,
+                                'تصفح الأماكن والخريطة كضيف بدون حساب',
+                                'Browse places & map as a guest',
+                              ),
+                              style: theme.titleSmall.copyWith(
+                                color: theme.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
                           // Business Owner CTA Section
                           _buildBusinessOwnerCTA(theme),
                           const SizedBox(height: 16),
@@ -348,19 +379,20 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
           const SizedBox(height: 16),
 
           if (isCreateMode) ...[
-            // Phone Number
+            // Phone Number (optional)
             _AuthTextField(
               key: const Key('register_phone_field'),
               controller: _phoneController,
               focusNode: _phoneFocusNode,
-              label: S.t(context, 'رقم الهاتف *', 'Phone Number *'),
+              label: S.t(context, 'رقم الهاتف (اختياري)',
+                  'Phone Number (optional)'),
               hint: '010xxxxxxxx',
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
               prefixIcon: Icons.phone_outlined,
               validator: (value) {
-                if (value == null ||
-                    !ProfileOptions.isValidEgyptianPhone(value)) {
+                if (value == null || value.trim().isEmpty) return null;
+                if (!ProfileOptions.isValidEgyptianPhone(value)) {
                   return S.t(
                     context,
                     'أدخل رقم هاتف مصري صحيح (مثال: 010xxxxxxxx)',
@@ -386,6 +418,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                 isCreateMode ? TextInputAction.next : TextInputAction.done,
             prefixIcon: Icons.lock_outline_rounded,
             suffixIcon: IconButton(
+              tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
               icon: Icon(
                 _model.passwordInputVisibility
                     ? Icons.visibility_outlined
@@ -424,6 +457,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
               textInputAction: TextInputAction.next,
               prefixIcon: Icons.lock_outline_rounded,
               suffixIcon: IconButton(
+                tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
                 icon: Icon(
                   _confirmPasswordVisible
                       ? Icons.visibility_outlined
@@ -448,95 +482,7 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
             ),
             const SizedBox(height: 20),
 
-            // Personal Info section header (matches User Profile)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: theme.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: theme.primary.withValues(alpha: 0.2)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.badge_outlined, color: theme.primary, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      S.t(
-                        context,
-                        'البيانات الشخصية (تُحفظ مباشرة في ملفك الشخصي)',
-                        'Personal Details (saved to your profile)',
-                      ),
-                      style: theme.titleSmall.copyWith(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Gender
-            _buildProfileDropdown(
-              theme,
-              key: const Key('register_gender_field'),
-              label: S.t(context, 'النوع *', 'Gender *'),
-              icon: Icons.wc_outlined,
-              value: _selectedGender,
-              items: const ['ذكر', 'أنثى'],
-              validator: (v) => (v == null || v.isEmpty)
-                  ? S.t(context, 'يرجى اختيار النوع', 'Please select gender')
-                  : null,
-              onChanged: (v) =>
-                  safeSetState(() => _selectedGender = v ?? 'ذكر'),
-            ),
-            const SizedBox(height: 16),
-
-            // Birth Date
-            _buildBirthDateField(theme),
-            const SizedBox(height: 16),
-
-            // Governorate
-            _buildProfileDropdown(
-              theme,
-              key: const Key('register_governorate_field'),
-              label: S.t(context, 'المحافظة *', 'Governorate *'),
-              icon: Icons.map_outlined,
-              value: _selectedGovernorate,
-              items: ProfileOptions.governorates,
-              validator: (v) => (v == null || v.isEmpty)
-                  ? S.t(context, 'يرجى اختيار المحافظة',
-                      'Please select governorate')
-                  : null,
-              onChanged: (v) => safeSetState(() => _selectedGovernorate = v),
-            ),
-            const SizedBox(height: 16),
-
-            // Address
-            _AuthTextField(
-              key: const Key('register_address_field'),
-              controller: _addressController,
-              focusNode: _addressFocusNode,
-              label: S.t(context, 'العنوان التفصيلي *', 'Detailed Address *'),
-              hint: S.t(context, 'الشارع، المنطقة، المدينة',
-                  'Street, District, City'),
-              textInputAction: TextInputAction.next,
-              prefixIcon: Icons.location_on_outlined,
-              maxLines: 2,
-              validator: (v) {
-                if (v == null || v.trim().length < 3) {
-                  return S.t(context, 'يرجى إدخال العنوان أو المنطقة',
-                      'Please enter your address or district');
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Mobility Type
+            // Mobility Type (only personal preference required to tailor scores)
             _buildProfileDropdown(
               theme,
               key: const Key('register_mobility_field'),
@@ -604,6 +550,82 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
                   },
                 );
               }).toList(),
+            ),
+            const SizedBox(height: 16),
+
+            // Optional extra details (collapsed by default so signup is fast)
+            Theme(
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
+              // Material (not a decorated Container) so the tile's tap ripple
+              // and highlight are painted on top of the background.
+              child: Material(
+                color: theme.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: theme.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  tilePadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                  childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                  leading: Icon(Icons.badge_outlined, color: theme.primary),
+                  title: Text(
+                    S.t(
+                      context,
+                      'بيانات إضافية اختيارية (المحافظة، النوع، تاريخ الميلاد)',
+                      'Optional details (governorate, gender, birth date)',
+                    ),
+                    style: theme.titleSmall.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: theme.primaryText,
+                    ),
+                  ),
+                  children: [
+                    const SizedBox(height: 8),
+                    _buildProfileDropdown(
+                      theme,
+                      key: const Key('register_governorate_field'),
+                      label: S.t(context, 'المحافظة (اختياري)',
+                          'Governorate (optional)'),
+                      icon: Icons.map_outlined,
+                      value: _selectedGovernorate,
+                      items: ProfileOptions.governorates,
+                      onChanged: (v) =>
+                          safeSetState(() => _selectedGovernorate = v),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildProfileDropdown(
+                      theme,
+                      key: const Key('register_gender_field'),
+                      label: S.t(context, 'النوع (اختياري)',
+                          'Gender (optional)'),
+                      icon: Icons.wc_outlined,
+                      value: _selectedGender,
+                      items: const ['ذكر', 'أنثى'],
+                      onChanged: (v) =>
+                          safeSetState(() => _selectedGender = v ?? 'ذكر'),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildBirthDateField(theme),
+                    const SizedBox(height: 14),
+                    _AuthTextField(
+                      key: const Key('register_address_field'),
+                      controller: _addressController,
+                      focusNode: _addressFocusNode,
+                      label: S.t(context, 'العنوان أو المنطقة (اختياري)',
+                          'Address / District (optional)'),
+                      hint: S.t(context, 'الشارع، المنطقة، المدينة',
+                          'Street, District, City'),
+                      textInputAction: TextInputAction.next,
+                      prefixIcon: Icons.location_on_outlined,
+                      maxLines: 2,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ] else ...[
             const SizedBox(height: 8),
@@ -1056,19 +1078,6 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
 
     if (isCreateMode) {
       if (!(_registerFormKey.currentState?.validate() ?? false)) return;
-      if (_selectedBirthDate == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(S.t(
-              context,
-              'يرجى اختيار تاريخ الميلاد لإكمال بيانات ملفك الشخصي.',
-              'Please select your birth date to complete your profile.',
-            )),
-            duration: const Duration(milliseconds: 4000),
-          ),
-        );
-        return;
-      }
       if (!_agreedToTerms) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1122,13 +1131,16 @@ class _AuthenticationWidgetState extends State<AuthenticationWidget>
         if (isCreateMode) {
           final uid = currentUserUid;
           if (uid.isNotEmpty) {
-            final phone =
-                ProfileOptions.normalizeEgyptianPhone(_phoneController.text);
+            final rawPhone = _phoneController.text.trim();
+            final phone = rawPhone.isNotEmpty
+                ? ProfileOptions.normalizeEgyptianPhone(rawPhone)
+                : '';
+            final address = _addressController.text.trim();
             final coreUpdates = <String, dynamic>{
               'updated_time': FieldValue.serverTimestamp(),
               'display_name': _nameController.text.trim(),
-              'phone_number': phone,
-              'address': _addressController.text.trim(),
+              if (phone.isNotEmpty) 'phone_number': phone,
+              if (address.isNotEmpty) 'address': address,
               'gender': _selectedGender,
               if (_selectedGovernorate != null)
                 'governorate': _selectedGovernorate,

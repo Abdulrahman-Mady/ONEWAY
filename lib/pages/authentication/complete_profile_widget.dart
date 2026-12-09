@@ -10,6 +10,7 @@ import '/core/constants/profile_options.dart';
 import '/flutter_flow/flutter_flow_theme.dart' show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
+import '/l10n/app_strings.dart';
 
 class CompleteProfileWidget extends StatefulWidget {
   const CompleteProfileWidget({super.key});
@@ -143,16 +144,18 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'يرجى استكمال بياناتك الشخصية أولاً للمتابعة، أو تسجيل الخروج من الأسفل.',
+              S.t(
+                context,
+                'اختر اسمك وطريقة التنقل أولاً للمتابعة، أو سجّل الخروج من الأسفل.',
+                'Enter your name and mobility preference to continue, or sign out below.',
+              ),
             ),
           ),
         );
       },
-      child: Directionality(
-        textDirection: TextDirection.rtl,
-        child: GestureDetector(
+      child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         child: Scaffold(
           backgroundColor: theme.background,
@@ -161,9 +164,10 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
             foregroundColor: Colors.white,
             automaticallyImplyLeading: false,
             centerTitle: true,
-            title: const Text(
-              'استكمال البيانات الشخصية',
-              style: TextStyle(fontWeight: FontWeight.w800),
+            title: Text(
+              S.t(context, 'تخصيص تجربتك في ONEWAY',
+                  'Personalize Your ONEWAY Experience'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
           body: FadeTransition(
@@ -187,43 +191,19 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
                             const SizedBox(height: 24),
                             _buildNameField(theme),
                             const SizedBox(height: 16),
-                            _buildPhoneField(theme),
-                            const SizedBox(height: 16),
                             _buildDropdown(
                               theme,
-                              label: 'النوع *',
-                              icon: Icons.wc_outlined,
-                              value: _selectedGender,
-                              items: const ['ذكر', 'أنثى'],
-                              onChanged: (v) => setState(
-                                  () => _selectedGender = v ?? 'ذكر'),
-                            ),
-                            const SizedBox(height: 16),
-                            _buildBirthDateField(theme),
-                            const SizedBox(height: 16),
-                            _buildDropdown(
-                              theme,
-                              label: 'المحافظة *',
-                              icon: Icons.map_outlined,
-                              value: _selectedGovernorate,
-                              items: ProfileOptions.governorates,
-                              validator: (v) => (v == null || v.isEmpty)
-                                  ? 'يرجى اختيار المحافظة'
-                                  : null,
-                              onChanged: (v) =>
-                                  setState(() => _selectedGovernorate = v),
-                            ),
-                            const SizedBox(height: 16),
-                            _buildAddressField(theme),
-                            const SizedBox(height: 16),
-                            _buildDropdown(
-                              theme,
-                              label: 'طريقة التنقل (لتخصيص التوافق مع الأماكن) *',
+                              label: S.t(
+                                context,
+                                'طريقة التنقل (لتخصيص التوافق مع الأماكن) *',
+                                'Mobility Way (for personalized access scores) *',
+                              ),
                               icon: Icons.accessible_forward_rounded,
                               value: _selectedMobility,
                               items: ProfileOptions.mobilityTypes,
                               validator: (v) => (v == null || v.isEmpty)
-                                  ? 'يرجى اختيار طريقة التنقل'
+                                  ? S.t(context, 'يرجى اختيار طريقة التنقل',
+                                      'Please select your mobility preference')
                                   : null,
                               onChanged: (v) {
                                 setState(() {
@@ -239,7 +219,11 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              'احتياجات الوصول التي تهمك في المكان:',
+                              S.t(
+                                context,
+                                'احتياجات الوصول التي تهمك في المكان:',
+                                'Access needs that matter most to you:',
+                              ),
                               style: theme.titleSmall.copyWith(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -256,7 +240,9 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
                                 return FilterChip(
                                   selected: selected,
                                   label: Text(
-                                    need.titleAr,
+                                    S.isEn(context)
+                                        ? need.titleEn
+                                        : need.titleAr,
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
@@ -285,9 +271,83 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
                                 );
                               }).toList(),
                             ),
-                            const SizedBox(height: 28),
+                            const SizedBox(height: 18),
+                            Theme(
+                              data: Theme.of(context)
+                                  .copyWith(dividerColor: Colors.transparent),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: theme.surface,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                      color: theme.outlineVariant),
+                                ),
+                                child: ExpansionTile(
+                                  tilePadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 2),
+                                  childrenPadding: const EdgeInsets.fromLTRB(
+                                      14, 0, 14, 16),
+                                  leading: Icon(Icons.tune_rounded,
+                                      color: theme.primary),
+                                  title: Text(
+                                    S.t(
+                                      context,
+                                      'بيانات إضافية اختيارية (الهاتف، المحافظة...)',
+                                      'Optional details (phone, governorate...)',
+                                    ),
+                                    style: theme.titleSmall.copyWith(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    S.t(
+                                      context,
+                                      'يمكنك تعديلها أو إضافتها لاحقاً من ملفك الشخصي',
+                                      'You can add or update these anytime in your profile',
+                                    ),
+                                    style: theme.bodySmall.copyWith(
+                                      color: theme.secondaryText,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  children: [
+                                    const SizedBox(height: 8),
+                                    _buildPhoneField(theme),
+                                    const SizedBox(height: 14),
+                                    _buildDropdown(
+                                      theme,
+                                      label: S.t(context, 'المحافظة (اختياري)',
+                                          'Governorate (optional)'),
+                                      icon: Icons.map_outlined,
+                                      value: _selectedGovernorate,
+                                      items: ProfileOptions.governorates,
+                                      onChanged: (v) => setState(
+                                          () => _selectedGovernorate = v),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _buildDropdown(
+                                      theme,
+                                      label: S.t(context, 'النوع (اختياري)',
+                                          'Gender (optional)'),
+                                      icon: Icons.wc_outlined,
+                                      value: _selectedGender,
+                                      items: const ['ذكر', 'أنثى'],
+                                      onChanged: (v) => setState(
+                                          () => _selectedGender = v ?? 'ذكر'),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _buildBirthDateField(theme),
+                                    const SizedBox(height: 14),
+                                    _buildAddressField(theme),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
                             ButtonWidget(
-                              content: 'حفظ البيانات والمتابعة',
+                              content: S.t(context, 'حفظ والمتابعة',
+                                  'Save & Continue'),
                               variant: 'primary',
                               size: 'large',
                               fullWidth: true,
@@ -300,7 +360,8 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
                               icon: Icon(Icons.logout_rounded,
                                   size: 18, color: theme.secondaryText),
                               label: Text(
-                                'تسجيل الخروج واستخدام حساب آخر',
+                                S.t(context, 'تسجيل الخروج واستخدام حساب آخر',
+                                    'Sign out and use another account'),
                                 style: theme.labelLarge.copyWith(
                                   fontSize: 13.5,
                                   color: theme.secondaryText,
@@ -318,7 +379,6 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -356,7 +416,11 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
           ],
           const SizedBox(height: 6),
           Text(
-            'أكمل بياناتك الشخصية الخاصة بملفك الشخصي (رقم الهاتف، المحافظة، ونوع الحركة) لحساب توافق الأماكن معك بدقة.',
+            S.t(
+              context,
+              'اختر اسمك وطريقة التنقل فقط لنحسب توافق الأماكن معك بدقة — باقي البيانات اختيارية تماماً.',
+              'Just tell us your name and mobility preference for tailored access scores — everything else is optional.',
+            ),
             style: theme.bodySmall.copyWith(
               color: theme.secondaryText,
               height: 1.5,
@@ -375,8 +439,8 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
       textInputAction: TextInputAction.next,
       style: theme.bodyLarge.copyWith(fontSize: 16, color: theme.primaryText),
       decoration: InputDecoration(
-        labelText: 'الاسم الكامل *',
-        hintText: 'أحمد محمد علي',
+        labelText: S.t(context, 'الاسم الكامل *', 'Full Name *'),
+        hintText: S.t(context, 'أحمد محمد علي', 'Full name'),
         prefixIcon:
             Icon(Icons.person_outline_rounded, color: theme.primary, size: 22),
         filled: true,
@@ -390,7 +454,8 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
       ),
       validator: (value) {
         if (value == null || value.trim().length < 2) {
-          return 'الاسم الكامل مطلوب (حرفين على الأقل)';
+          return S.t(context, 'الاسم الكامل مطلوب (حرفين على الأقل)',
+              'Full name is required (at least 2 chars)');
         }
         return null;
       },
@@ -406,7 +471,8 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
       textInputAction: TextInputAction.next,
       style: theme.bodyLarge.copyWith(fontSize: 16, color: theme.primaryText),
       decoration: InputDecoration(
-        labelText: 'رقم الهاتف المصري *',
+        labelText:
+            S.t(context, 'رقم الهاتف المصري (اختياري)', 'Phone Number (optional)'),
         hintText: '010xxxxxxxx',
         prefixIcon: Icon(Icons.phone_outlined, color: theme.primary, size: 22),
         filled: true,
@@ -419,8 +485,10 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
         errorBorder: _errorInputBorder(theme),
       ),
       validator: (value) {
-        if (value == null || !ProfileOptions.isValidEgyptianPhone(value)) {
-          return 'رقم هاتف مصري غير صالح (مثال: 010xxxxxxxx)';
+        if (value == null || value.trim().isEmpty) return null;
+        if (!ProfileOptions.isValidEgyptianPhone(value)) {
+          return S.t(context, 'رقم هاتف مصري غير صالح (مثال: 010xxxxxxxx)',
+              'Invalid Egyptian phone (e.g. 010xxxxxxxx)');
         }
         return null;
       },
@@ -436,8 +504,10 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
       textInputAction: TextInputAction.done,
       style: theme.bodyLarge.copyWith(fontSize: 16, color: theme.primaryText),
       decoration: InputDecoration(
-        labelText: 'العنوان التفصيلي *',
-        hintText: 'الشارع، المنطقة، المدينة',
+        labelText: S.t(context, 'العنوان أو المنطقة (اختياري)',
+            'Address / District (optional)'),
+        hintText: S.t(context, 'الشارع، المنطقة، المدينة',
+            'Street, District, City'),
         prefixIcon:
             Icon(Icons.location_on_outlined, color: theme.primary, size: 22),
         filled: true,
@@ -449,12 +519,6 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
         focusedBorder: _focusedInputBorder(theme),
         errorBorder: _errorInputBorder(theme),
       ),
-      validator: (value) {
-        if (value == null || value.trim().length < 3) {
-          return 'يرجى كتابة العنوان أو المنطقة';
-        }
-        return null;
-      },
     );
   }
 
@@ -544,22 +608,19 @@ class _CompleteProfileWidgetState extends State<CompleteProfileWidget>
 
   Future<void> _handleComplete() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedBirthDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى اختيار تاريخ الميلاد للمتابعة')),
-      );
-      return;
-    }
 
     setState(() => _isLoading = true);
 
     final uid = currentUserUid;
-    final phone = ProfileOptions.normalizeEgyptianPhone(_phoneController.text);
+    final rawPhone = _phoneController.text.trim();
+    final phone =
+        rawPhone.isNotEmpty ? ProfileOptions.normalizeEgyptianPhone(rawPhone) : '';
+    final address = _addressController.text.trim();
     final coreUpdates = <String, dynamic>{
       'updated_time': FieldValue.serverTimestamp(),
       'display_name': _nameController.text.trim(),
-      'phone_number': phone,
-      'address': _addressController.text.trim(),
+      if (phone.isNotEmpty) 'phone_number': phone,
+      if (address.isNotEmpty) 'address': address,
       'gender': _selectedGender,
       if (_selectedGovernorate != null) 'governorate': _selectedGovernorate,
       if (_selectedMobility != null) 'mobility_type': _selectedMobility,

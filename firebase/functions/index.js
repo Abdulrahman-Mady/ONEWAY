@@ -1,5 +1,11 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
+const { FieldValue } = require("firebase-admin/firestore");
+const {
+  extractPlaceIdFromRequest,
+  renderPlaceShareHtml,
+  renderNotFoundHtml,
+} = require("./place_share_page");
 
 admin.initializeApp();
 
@@ -43,7 +49,7 @@ async function writeAuditLog({ actorUid, action, targetUid, metadata = {} }) {
     action,
     target_uid: targetUid,
     metadata,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
   });
 }
 
@@ -58,7 +64,7 @@ async function grantInitialSuperAdmin(user) {
       uid: user.uid,
       email: user.email || null,
       role: "superAdmin",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -103,7 +109,7 @@ async function grantAllowlistedAdmin(user) {
       uid: user.uid,
       email: user.email || null,
       role: "admin",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -155,7 +161,7 @@ exports.addAllowedAdminEmail = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("invalid-argument", "A valid email address is required.");
   }
   await db.doc(ALLOWLIST_DOC).set(
-    { emails: admin.firestore.FieldValue.arrayUnion(email) },
+    { emails: FieldValue.arrayUnion(email) },
     { merge: true },
   );
   await writeAuditLog({
@@ -176,7 +182,7 @@ exports.removeAllowedAdminEmail = functions.https.onCall(async (data, context) =
     throw new functions.https.HttpsError("invalid-argument", "Email is required.");
   }
   await db.doc(ALLOWLIST_DOC).set(
-    { emails: admin.firestore.FieldValue.arrayRemove(email) },
+    { emails: FieldValue.arrayRemove(email) },
     { merge: true },
   );
   await writeAuditLog({
@@ -238,7 +244,7 @@ exports.setUserRole = functions.https.onCall(async (data, context) => {
     {
       uid,
       role,
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
+      updated_time: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -251,135 +257,11 @@ exports.setUserRole = functions.https.onCall(async (data, context) => {
   return { uid, role, refreshTokenRequired: true };
 });
 
-// Admin/moderator can approve business application
-exports.approveBusinessApplication = functions.https.onCall(async (data, context) => {
-  if (!isAdmin(context)) {
-    throw new functions.https.HttpsError("permission-denied", "Administrator role required.");
-  }
-  const businessId = typeof data.businessId === "string" ? data.businessId.trim() : "";
-  const adminNotes = typeof data.adminNotes === "string" ? data.adminNotes.trim() : "";
-  if (!businessId) {
-    throw new functions.https.HttpsError("invalid-argument", "Business ID is required.");
-  }
-
-  const businessRef = db.collection("businesses").doc(businessId);
-  const businessDoc = await businessRef.get();
-  if (!businessDoc.exists) {
-    throw new functions.https.HttpsError("not-found", "Business application not found.");
-  }
-
-  const businessData = businessDoc.data();
-  const ownerUid = businessData.ownerId;
-
-  // Update business status to active
-  await businessRef.update({
-    status: "active",
-    approved_at: admin.firestore.FieldValue.serverTimestamp(),
-    admin_notes: adminNotes,
-    updated_at: admin.firestore.FieldValue.serverTimestamp(),
-  });
-
-  // Update user role to businessOwner
-  await admin.auth().setCustomUserClaims(ownerUid, {
-    role: "businessOwner",
-  });
-  await db.collection("users").doc(ownerUid).set(
-    {
-      uid: ownerUid,
-      role: "businessOwner",
-      business_application_id: businessId,
-      business_application_status: "approved",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
-
-  // Notify owner
-  await db.collection("notifications").add({
-    userId: ownerUid,
-    title: "تم قبول طلب تسجيلك!",
-    body: `تم قبول طلب تسجيل "${businessData.business_name}" وأصبحت منشأتك موثقة على OneWay.`,
-    type: "business_approved",
-    business_id: businessId,
-    is_read: false,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
-  });
-
-  await writeAuditLog({
-    actorUid: context.auth.uid,
-    action: "business_approved",
-    targetUid: ownerUid,
-    metadata: { businessId, businessName: businessData.business_name },
-  });
-
-  return { success: true, businessId, ownerUid };
-});
-
-// Admin/moderator can reject business application
-exports.rejectBusinessApplication = functions.https.onCall(async (data, context) => {
-  if (!isAdmin(context)) {
-    throw new functions.https.HttpsError("permission-denied", "Administrator role required.");
-  }
-  const businessId = typeof data.businessId === "string" ? data.businessId.trim() : "";
-  const rejectionReason = typeof data.rejectionReason === "string" ? data.rejectionReason.trim() : "";
-  if (!businessId) {
-    throw new functions.https.HttpsError("invalid-argument", "Business ID is required.");
-  }
-  if (!rejectionReason) {
-    throw new functions.https.HttpsError("invalid-argument", "Rejection reason is required.");
-  }
-
-  const businessRef = db.collection("businesses").doc(businessId);
-  const businessDoc = await businessRef.get();
-  if (!businessDoc.exists) {
-    throw new functions.https.HttpsError("not-found", "Business application not found.");
-  }
-
-  const businessData = businessDoc.data();
-  const ownerUid = businessData.ownerId;
-
-  // Update business status to rejected
-  await businessRef.update({
-    status: "rejected",
-    rejected_at: admin.firestore.FieldValue.serverTimestamp(),
-    rejection_reason: rejectionReason,
-    updated_at: admin.firestore.FieldValue.serverTimestamp(),
-  });
-
-  // Update user role back to user (if they were businessOwner)
-  await admin.auth().setCustomUserClaims(ownerUid, {
-    role: "user",
-  });
-  await db.collection("users").doc(ownerUid).set(
-    {
-      uid: ownerUid,
-      role: "user",
-      business_application_status: "rejected",
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
-
-  // Notify owner
-  await db.collection("notifications").add({
-    userId: ownerUid,
-    title: "تم رفض طلب التسجيل",
-    body: `تم رفض طلب تسجيل "${businessData.business_name}". السبب: ${rejectionReason}`,
-    type: "business_rejected",
-    business_id: businessId,
-    is_read: false,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
-  });
-
-  await writeAuditLog({
-    actorUid: context.auth.uid,
-    action: "business_rejected",
-    targetUid: ownerUid,
-    metadata: { businessId, businessName: businessData.business_name, rejectionReason },
-  });
-
-  return { success: true, businessId, ownerUid };
-});
+// Removed on 2026-12-08 (audit SEC-02/SEC-03) and deleted from production:
+// approveBusinessApplication, rejectBusinessApplication, setUserRoleByAdmin
+// and onBusinessCreated. The admin dashboard approves and rejects businesses
+// with one atomic Firestore batch, role changes go through users/{uid}.role
+// (limited by firestore.rules) and onUserRoleChanged keeps claims in step.
 
 // Admin can suspend business
 exports.suspendBusiness = functions.https.onCall(async (data, context) => {
@@ -404,9 +286,9 @@ exports.suspendBusiness = functions.https.onCall(async (data, context) => {
   // Update business status to suspended
   await businessRef.update({
     status: "suspended",
-    suspended_at: admin.firestore.FieldValue.serverTimestamp(),
+    suspended_at: FieldValue.serverTimestamp(),
     suspension_reason: suspensionReason,
-    updated_at: admin.firestore.FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   });
 
   // Notify owner
@@ -417,7 +299,7 @@ exports.suspendBusiness = functions.https.onCall(async (data, context) => {
     type: "business_suspended",
     business_id: businessId,
     is_read: false,
-    created_at: admin.firestore.FieldValue.serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
   });
 
   await writeAuditLog({
@@ -430,415 +312,117 @@ exports.suspendBusiness = functions.https.onCall(async (data, context) => {
   return { success: true, businessId, ownerUid };
 });
 
-// Admin can set user role (alias for setUserRole with admin check)
-exports.setUserRoleByAdmin = functions.https.onCall(async (data, context) => {
-  if (!isAdmin(context)) {
-    throw new functions.https.HttpsError("permission-denied", "Administrator role required.");
-  }
-  const uid = typeof data.uid === "string" ? data.uid.trim() : "";
-  const role = typeof data.role === "string" ? data.role.trim() : "";
-  if (!uid || !roles.has(role)) {
-    throw new functions.https.HttpsError("invalid-argument", "A valid UID and role are required.");
-  }
+// ============================================================================
+// OneWay Live AI Assistant (Gemini Live API via Ephemeral Tokens)
+// Issues single-use, short-lived ephemeral tokens so the Flutter app connects
+// directly to Gemini Live BidiGenerateContentConstrained without exposing
+// GEMINI_API_KEY. Enforces authentication, daily session quotas, RBAC role
+// resolution, and audit logging (no audio is ever persisted).
+// ============================================================================
+const { createLiveAssistantSessionHandler } = require("./live_assistant");
 
-  const target = await admin.auth().getUser(uid);
-  await admin.auth().setCustomUserClaims(uid, {
-    ...(target.customClaims || {}),
-    superAdmin: false,
-    role,
-  });
-  await db.collection("users").doc(uid).set(
-    {
-      uid,
-      role,
-      updated_time: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
-  await writeAuditLog({
-    actorUid: context.auth.uid,
-    action: "role_changed_by_admin",
-    targetUid: uid,
-    metadata: { role },
-  });
-  return { uid, role, refreshTokenRequired: true };
+exports.createLiveAssistantSession = createLiveAssistantSessionHandler({
+  functions,
+  db,
+  FieldValue,
+  readLegacyConfig,
+  writeAuditLog,
 });
 
-// ============================================================================
-// AI Assistant (Gemini 3.8 Flash via Interactions API)
-// Real LLM-backed bilingual (Egyptian Arabic & English) answers, grounded in
-// the verified places collection with multi-turn context, GPS distance,
-// personalized mobility awareness, and rich structured actions.
-// Set the key with:
-//   firebase functions:config:set oneway.gemini_api_key="..."
-// or environment variable GEMINI_API_KEY.
-// If no key is configured the function returns { fallback: true } and the
-// app uses its full local omni-capable engine seamlessly.
-// ============================================================================
+// Text assistant used by installed 1.0.6 apps. Keep it exported: a functions
+// deploy deletes every deployed function that index.js no longer exports.
+const { createAssistantQuery } = require("./assistant_query");
 
-const ASSISTANT_ROUTES = new Set([
-  "HomeDashboard",
-  "ExploreMap",
-  "SearchFilters",
-  "SubmitAccessibilityReport",
-  "FavoritesPage",
-  "EmergencySOS",
-  "EgyptGuide",
-  "MyReports",
-  "NotificationsPage",
-  "SettingsPage",
-  "UserProfile",
-  "EditProfile",
-  "HelpSupportPage",
-  "SuggestPlace",
-  "BusinessRegistration",
-  "BusinessAdminDashboard",
-  "PrivacyPolicy",
-  "TermsOfUse",
-  "AboutApp",
-]);
+exports.assistantQuery = createAssistantQuery({
+  functions,
+  db,
+  FieldValue,
+  readLegacyConfig,
+  writeAuditLog,
+}).assistantQuery;
 
-const ASSISTANT_ACTIONS = new Set([
-  "SOS",
-  "navigate",
-  "directions",
-  "call_place",
-  "call_hotline",
-  "favorite_add",
-  "favorite_remove",
-  "open_place",
-  "setting",
-  "open_url",
-  ...ASSISTANT_ROUTES,
-]);
+// Keeps role claims in step with users/{uid}.role (audit SEC-03).
+const { createRoleClaimsSync } = require("./role_claims");
 
-const ASSISTANT_SETTINGS = new Set([
-  "font_scale",
-  "high_contrast",
-  "theme_mode",
-  "language",
-  "voice_feedback",
-  "tts_rate",
-  "conversation_mode",
-  "notifications",
-  "mobility_type",
-]);
+exports.onUserRoleChanged = createRoleClaimsSync({ functions, admin, writeAuditLog });
 
-const OFFICIAL_HOTLINES = new Set(["123", "122", "180", "16736", "16439", "16528"]);
+// "Visited by ONEWAY" field visits: recorded and revoked only here (BIZ-01).
+const { createFieldVisitFunctions } = require("./field_visits");
+const fieldVisitFunctions = createFieldVisitFunctions({ functions, db, FieldValue, writeAuditLog });
 
-function haversineKm(lat1, lng1, lat2, lng2) {
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) *
-      Math.cos(toRad(lat2)) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
+exports.recordFieldVisit = fieldVisitFunctions.recordFieldVisit;
+exports.revokeFieldVisit = fieldVisitFunctions.revokeFieldVisit;
 
-function configuredGeminiKey() {
-  return (
-    process.env.GEMINI_API_KEY ||
-    readLegacyConfig("oneway", "gemini_api_key") ||
-    ""
-  ).trim();
-}
+// Personal data (audit PRIV-01 / PRIV-02): see privacy.js.
+const {
+  purgeUserData,
+  needsScrub,
+  scrubVerifiedReport,
+  scrubAllVerifiedReports,
+} = require("./privacy");
+const { aggregateRatings } = require("./reviews");
 
-function extractInteractionText(payload) {
-  const steps = Array.isArray(payload?.steps) ? payload.steps : [];
-  for (let i = steps.length - 1; i >= 0; i -= 1) {
-    const step = steps[i];
-    if (step?.type !== "model_output") continue;
-    const parts = Array.isArray(step.content) ? step.content : [];
-    const text = parts
-      .filter((p) => p?.type === "text" && typeof p.text === "string")
-      .map((p) => p.text)
-      .join("")
-      .trim();
-    if (text) return text;
-  }
-  return "";
-}
-
-exports.assistantQuery = functions.https.onCall(async (data, context) => {
-  if (!context.auth?.uid) {
-    throw new functions.https.HttpsError("unauthenticated", "Authentication is required.");
-  }
-  if (context.auth.token?.firebase?.sign_in_provider === "anonymous") {
-    return { fallback: true };
-  }
-  const query = typeof data.query === "string" ? data.query.trim() : "";
-  if (!query || query.length > 500) {
-    throw new functions.https.HttpsError("invalid-argument", "Query must be 1-500 characters.");
-  }
-  const apiKey = configuredGeminiKey();
-  if (!apiKey) {
-    return { fallback: true };
-  }
-
-  const locale = data.locale === "en" ? "en" : "ar";
-  const mobilityType = typeof data.mobilityType === "string"
-    ? data.mobilityType.trim().slice(0, 80)
-    : "";
-  const prevInteractionId = typeof data.previousInteractionId === "string"
-    ? data.previousInteractionId.trim().slice(0, 120)
-    : "";
-  const userLoc = data.userLocation &&
-      typeof data.userLocation.lat === "number" &&
-      typeof data.userLocation.lng === "number"
-    ? { lat: data.userLocation.lat, lng: data.userLocation.lng }
-    : null;
-  const recentHistory = Array.isArray(data.history)
-    ? data.history
-        .slice(-8)
-        .filter((h) => h && typeof h.text === "string")
-        .map((h) => ({
-          role: h.role === "model" ? "assistant" : "user",
-          text: h.text.trim().slice(0, 220),
-        }))
-    : [];
-
-  // Ground the answer in Firestore places (server-side read).
-  const snap = await db
-    .collection("places")
-    .where("verification_status", "==", "verified")
-    .limit(60)
-    .get();
-  const places = snap.docs.map((d) => {
-    const p = d.data();
-    const loc = p.location;
-    let distanceKm = null;
-    if (userLoc && loc && typeof loc.latitude === "number" && typeof loc.longitude === "number") {
-      distanceKm = Number(
-        haversineKm(userLoc.lat, userLoc.lng, loc.latitude, loc.longitude).toFixed(1),
-      );
-    }
-    return {
-      id: d.id,
-      name: p.name,
-      category: p.category,
-      city: p.city,
-      governorate: p.governorate,
-      rating: p.rating,
-      phone: p.phone_number || "",
-      hours: p.opening_hours || "",
-      distanceKm,
-      fieldVerified: Boolean(p.verification_evidence && String(p.verification_evidence).trim()),
-      features: p.accessibility_features || {},
-    };
-  });
-
-  const systemPrompt = [
-    locale === "en"
-      ? "You are ONEWAY's smart, empathetic voice assistant for wheelchair & mobility accessibility in Egypt. Reply clearly in concise, natural English."
-      : "أنت المساعد الصوتي الذكي لتطبيق وان واي (ONEWAY) لذوي الإعاقة الحركية ومستخدمي الكراسي المتحركة وكبار السن في مصر. افهم المستخدم سواء تحدث باللهجة المصرية أو العربية الفصحى، ورد دائماً باللغة العربية الفصحى البسيطة والواضحة والقصيرة (مناسبة تماماً للنطق الصوتي TTS بدون عامية أو رموز معقدة).",
-    "Ground all place answers strictly in the provided places list — never invent places or fake accessibility claims. If a feature is missing/false or if fieldVerified is false, say so honestly in clear standard Arabic (مثلاً: هذا المكان مضاف وبانتظار الفحص الميداني من فريقنا).",
-    "You can also help with Egypt disability rights (Law 10/2018, Integrated Services Card, Cairo Metro Line 3 & LRT, adapted vehicles) and official hotlines (123 Ambulance, 122 Police, 180 Fire, 16736 Disability Council, 16439 Ministry of Social Solidarity, 16528 Cabinet).",
-    "Return valid JSON matching the schema with: reply, spokenReply (short TTS-friendly version without URLs), action (nullable), actionParams (object), placeIds (up to 4 IDs from the list), and followUpSuggestions (2-3 short natural follow-up prompts).",
-    "Supported actions: SOS, navigate (actionParams.route from allowed routes + optional category), directions (first placeId), call_place (first placeId), call_hotline (actionParams.phoneNumber from 123/122/180/16736/16439/16528), favorite_add, favorite_remove, open_place, setting (actionParams.settingKey & settingValue), open_url (https://rdis.moss.gov.eg/ only).",
-  ].join("\n");
-
-  const contextLines = [
-    `User language: ${locale}`,
-    mobilityType ? `User mobility profile: ${mobilityType}` : "",
-    userLoc ? `User GPS available (distances in km included per place).` : "User GPS unavailable.",
-    recentHistory.length > 0 ? `Recent conversation:\n${JSON.stringify(recentHistory)}` : "",
-    `Available places:\n${JSON.stringify(places)}`,
-    `Current user request: ${query}`,
-  ].filter(Boolean).join("\n\n");
-
-  const requestBody = {
-    model: "gemini-3.8-flash",
-    system_instruction: systemPrompt,
-    input: contextLines,
-    generation_config: {
-      max_output_tokens: 1024,
-      thinking_level: "minimal",
-    },
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: {
-        type: "object",
-        properties: {
-          reply: { type: "string" },
-          spokenReply: { type: "string" },
-          action: { type: "string", nullable: true },
-          actionParams: { type: "object" },
-          placeIds: {
-            type: "array",
-            items: { type: "string" },
-          },
-          followUpSuggestions: {
-            type: "array",
-            items: { type: "string" },
-          },
-        },
-        required: ["reply", "placeIds"],
-      },
-    },
-  };
-  if (prevInteractionId) {
-    requestBody.previous_interaction_id = prevInteractionId;
-  }
-
-  let resp;
+function defaultBucket() {
   try {
-    resp = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/interactions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-          "Api-Revision": "2026-05-20",
-        },
-        body: JSON.stringify(requestBody),
-      },
-    );
-  } catch (_netErr) {
-    return { fallback: true };
+    return admin.storage().bucket();
+  } catch (_) {
+    return null;
   }
+}
 
-  if (!resp.ok) {
-    await writeAuditLog({
-      actorUid: context.auth.uid,
-      action: "assistant_llm_error",
-      targetUid: context.auth.uid,
-      metadata: { status: resp.status },
-    });
-    return { fallback: true };
-  }
-
-  let payload = null;
-  let parsed = null;
-  try {
-    payload = await resp.json();
-    const text = extractInteractionText(payload);
-    parsed = JSON.parse(text);
-  } catch (_e) {
-    return { fallback: true };
-  }
-
-  const rawAction = typeof parsed.action === "string" ? parsed.action.trim() : null;
-  const action = rawAction && ASSISTANT_ACTIONS.has(rawAction) ? rawAction : null;
-  const rawParams = parsed.actionParams && typeof parsed.actionParams === "object"
-    ? parsed.actionParams
-    : {};
-
-  // Strictly sanitize actionParams so the model cannot produce unapproved targets.
-  const actionParams = {};
-  if (action === "navigate" && typeof rawParams.route === "string" && ASSISTANT_ROUTES.has(rawParams.route)) {
-    actionParams.route = rawParams.route;
-  }
-  if (typeof rawParams.category === "string" && rawParams.category.trim()) {
-    actionParams.category = rawParams.category.trim().slice(0, 60);
-  }
-  if (action === "call_hotline" && typeof rawParams.phoneNumber === "string" && OFFICIAL_HOTLINES.has(rawParams.phoneNumber.trim())) {
-    actionParams.phoneNumber = rawParams.phoneNumber.trim();
-    actionParams.autoExecute = Boolean(rawParams.autoExecute);
-  }
-  if (action === "setting" && typeof rawParams.settingKey === "string" && ASSISTANT_SETTINGS.has(rawParams.settingKey)) {
-    actionParams.settingKey = rawParams.settingKey;
-    actionParams.settingValue = rawParams.settingValue;
-  }
-  if (action === "open_url" && rawParams.url === "https://rdis.moss.gov.eg/") {
-    actionParams.url = rawParams.url;
-  }
-
-  const knownIds = new Set(places.map((p) => p.id));
-  const placeIds = Array.isArray(parsed.placeIds)
-    ? parsed.placeIds.filter((id) => knownIds.has(id)).slice(0, 4)
-    : [];
-
-  const followUpSuggestions = Array.isArray(parsed.followUpSuggestions)
-    ? parsed.followUpSuggestions
-        .filter((s) => typeof s === "string" && s.trim().length > 0)
-        .map((s) => s.trim().slice(0, 80))
-        .slice(0, 4)
-    : [];
-
-  const fallbackReply = locale === "en"
-    ? "Sorry, I could not respond right now. Please try again."
-    : "معلش، مش قادر أرد دلوقتي. جرب تاني.";
-
-  const reply = typeof parsed.reply === "string" && parsed.reply.trim()
-    ? parsed.reply.trim()
-    : fallbackReply;
-
-  const spokenReply = typeof parsed.spokenReply === "string" && parsed.spokenReply.trim()
-    ? parsed.spokenReply.trim()
-    : reply;
-
-  return {
-    fallback: false,
-    reply,
-    spokenReply,
-    action,
-    actionParams,
-    placeIds,
-    followUpSuggestions,
-    interactionId: typeof payload?.id === "string" ? payload.id : null,
-  };
-});
-
+// Also runs when an account is deleted from the console; repeating the purge
+// after deleteMyAccount is harmless.
 exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
   const uid = user.uid;
-  const cols = ["favorites", "notifications", "emergencyContacts"];
-  for (const col of cols) {
-    const snap = await db.collection(col).where("userId", "==", uid).get();
-    if (!snap.empty) {
-      const batch = db.batch();
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-  }
-  await db.collection("users").doc(uid).delete().catch(() => {});
+  const counts = await purgeUserData({ db, FieldValue, bucket: defaultBucket(), uid });
   await writeAuditLog({
     actorUid: uid,
     action: "auth_user_deleted_and_purged",
     targetUid: uid,
+    metadata: counts,
   });
 });
 
-// Atomic account & personal data deletion callable (avoids partial client scrub on requires-recent-login)
+// Account & personal data deletion requested from the app.
 exports.deleteMyAccount = functions.https.onCall(async (_data, context) => {
   if (!context.auth?.uid) {
     throw new functions.https.HttpsError("unauthenticated", "Authentication is required.");
   }
   const uid = context.auth.uid;
-  const cols = ["favorites", "notifications", "emergencyContacts"];
-  for (const col of cols) {
-    const snap = await db.collection(col).where("userId", "==", uid).get();
-    if (!snap.empty) {
-      const batch = db.batch();
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-  }
-  // The user's own block list and the reports they filed.
-  for (const [col, field] of [["userBlocks", "blocker_id"], ["contentReports", "reporter_id"]]) {
-    const snap = await db.collection(col).where(field, "==", uid).get();
-    if (!snap.empty) {
-      const batch = db.batch();
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-  }
-  await db.collection("users").doc(uid).delete().catch(() => {});
+  const counts = await purgeUserData({ db, FieldValue, bucket: defaultBucket(), uid });
   await admin.auth().deleteUser(uid);
   await writeAuditLog({
     actorUid: uid,
     action: "self_account_deleted",
     targetUid: uid,
+    metadata: counts,
   });
   return { success: true, deleted: true };
 });
 
-// Automatically aggregate community review ratings onto places/{placeId}
+// A report becomes public when verified: move the reporter's details out of
+// the public document first (PRIV-02).
+exports.onAccessibilityReportWritten = functions.firestore
+  .document("accessibilityReports/{reportId}")
+  .onWrite(async (change) => {
+    if (!change.after.exists || !needsScrub(change.after.data())) return null;
+    await scrubVerifiedReport(db, FieldValue, change.after.ref);
+    return null;
+  });
+
+// Safety net and one-time backfill for reports verified before the trigger.
+exports.scrubPublicReportsDaily = functions.pubsub
+  .schedule("every 24 hours")
+  .onRun(async () => {
+    const scrubbed = await scrubAllVerifiedReports(db, FieldValue);
+    if (scrubbed > 0) {
+      functions.logger.info("Moved reporter details out of public reports", { scrubbed });
+    }
+    return null;
+  });
+
+// Aggregate community review ratings onto places/{placeId}; one person
+// counts once per place (SEC-07, reviews.js).
 exports.onReviewWritten = functions.firestore
   .document("reviews/{reviewId}")
   .onWrite(async (change) => {
@@ -853,58 +437,14 @@ exports.onReviewWritten = functions.firestore
       .where("status", "==", "published")
       .get();
 
-    let count = 0;
-    let total = 0;
-    snap.docs.forEach((d) => {
-      const r = Number(d.data()?.rating);
-      if (!Number.isNaN(r) && r >= 1 && r <= 5) {
-        total += r;
-        count += 1;
-      }
-    });
-    const avg = count > 0 ? Number((total / count).toFixed(2)) : 0;
-    await db.collection("places").doc(placeId).update({
-      rating: avg,
-      review_count: count,
-      updated_at: admin.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
-    return null;
-  });
-
-// Trigger: Grant Place Owner role & link business_application_id immediately when a venue is uploaded
-exports.onBusinessCreated = functions.firestore
-  .document("businesses/{businessId}")
-  .onCreate(async (snap, context) => {
-    const data = snap.data() || {};
-    const ownerUid = typeof data.ownerId === "string" ? data.ownerId.trim() : "";
-    if (!ownerUid) return null;
-
-    const userRef = db.collection("users").doc(ownerUid);
-    const userSnap = await userRef.get();
-    const existingRole = userSnap.exists ? userSnap.data()?.role : "user";
-    const isAdminAccount =
-      existingRole === "admin" || existingRole === "superAdmin";
-
-    if (!isAdminAccount) {
-      const target = await admin.auth().getUser(ownerUid).catch(() => null);
-      if (target) {
-        await admin.auth().setCustomUserClaims(ownerUid, {
-          ...(target.customClaims || {}),
-          role: "businessOwner",
-        });
-      }
-    }
-
-    await userRef.set(
-      {
-        ...(isAdminAccount ? {} : { role: "businessOwner" }),
-        business_application_id: context.params.businessId,
-        business_application_status: data.status === "active" ? "approved" : "pending",
-        has_uploaded_place: true,
-        updated_time: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true },
+    const { average, count } = aggregateRatings(
+      snap.docs.map((d) => ({ id: d.id, data: d.data() })),
     );
+    await db.collection("places").doc(placeId).update({
+      rating: average,
+      review_count: count,
+      updated_at: FieldValue.serverTimestamp(),
+    }).catch(() => {});
     return null;
   });
 
@@ -937,7 +477,7 @@ exports.onBusinessStatusChange = functions.firestore
             business_application_id: context.params.businessId,
             business_application_status: "approved",
             has_uploaded_place: true,
-            updated_time: admin.firestore.FieldValue.serverTimestamp(),
+            updated_time: FieldValue.serverTimestamp(),
           },
           { merge: true },
         );
@@ -1007,8 +547,53 @@ exports.onNotificationCreated = functions.firestore
     });
     if (invalidTokens.length > 0) {
       await db.collection("users").doc(userId).update({
-        fcm_tokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
+        fcm_tokens: FieldValue.arrayRemove(...invalidTokens),
       });
     }
     return null;
   });
+
+// Public deep-link landing & WhatsApp OpenGraph preview endpoint for shared
+// place cards (`https://onewayegypt.org/place/<placeId>`). Only serves
+// published/verified places matching Firestore's visibility policy, and never
+// exposes private user or owner identifiers.
+exports.placeSharePage = functions.https.onRequest(async (req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.status(405).send("Method Not Allowed");
+    return;
+  }
+
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+
+  const placeId = extractPlaceIdFromRequest(req);
+  if (!placeId) {
+    res.set("Cache-Control", "public, max-age=60");
+    res.status(404).type("html").send(renderNotFoundHtml());
+    return;
+  }
+
+  try {
+    const snap = await db.collection("places").doc(placeId).get();
+    if (!snap.exists) {
+      res.set("Cache-Control", "public, max-age=60");
+      res.status(404).type("html").send(renderNotFoundHtml());
+      return;
+    }
+
+    const data = snap.data() || {};
+    if (data.verification_status !== "verified") {
+      res.set("Cache-Control", "public, max-age=60");
+      res.status(404).type("html").send(renderNotFoundHtml());
+      return;
+    }
+
+    const html = renderPlaceShareHtml({ placeId, place: data });
+    res.set("Cache-Control", "public, max-age=300, s-maxage=600");
+    res.status(200).type("html").send(html);
+  } catch (err) {
+    functions.logger.error("placeSharePage failed", { placeId, error: String(err) });
+    res.set("Cache-Control", "no-store");
+    res.status(500).type("html").send(renderNotFoundHtml());
+  }
+});

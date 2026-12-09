@@ -2,7 +2,6 @@ import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart'
     show FlutterFlowTheme;
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/nav/nav.dart';
 import '/index.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -129,6 +128,7 @@ class _RegistrationStep1WidgetState extends State<RegistrationStep1Widget>
                               ],
                             ),
                             child: IconButton(
+                              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                               onPressed: () => context.safePop(),
                               icon: Icon(
                                 Icons.arrow_forward_rounded,
@@ -372,6 +372,7 @@ class _RegistrationStep1WidgetState extends State<RegistrationStep1Widget>
         hintText: '••••••••',
         prefixIcon: Icon(Icons.lock_outline_rounded, color: theme.primary, size: 22),
         suffixIcon: IconButton(
+          tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
           icon: Icon(
             _passwordVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             color: theme.onSurfaceVariant,
@@ -413,6 +414,7 @@ class _RegistrationStep1WidgetState extends State<RegistrationStep1Widget>
         hintText: '••••••••',
         prefixIcon: Icon(Icons.lock_outline_rounded, color: theme.primary, size: 22),
         suffixIcon: IconButton(
+          tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
           icon: Icon(
             _confirmPasswordVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             color: theme.onSurfaceVariant,

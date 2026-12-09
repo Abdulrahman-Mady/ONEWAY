@@ -11,6 +11,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/core/analytics/analytics_service.dart';
 import '/core/constants/app_constants.dart';
 import '/core/constants/profile_options.dart';
+import '/core/maps/oneway_map_tile_layer.dart';
 import '/core/network/connectivity_service.dart';
 import '/features/discovery/discovery_pages.dart' show PlaceDetailPage;
 import '/features/discovery/place_deduplication_service.dart';
@@ -49,7 +50,7 @@ class PrivacyPolicyPage extends StatelessWidget {
               'نجمع فقط البيانات اللازمة لتشغيل تطبيق ONEWAY وتحسين تجربتك بموافقتك الصريحة وفق قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020:\n'
               '• بيانات الحساب: الاسم، البريد الإلكتروني، رقم الهاتف، تاريخ الميلاد، المحافظة، وطريقة التنقل واحتياجات الوصول (لتخصيص نسب ملاءمة الأماكن لاحتياجاتك الفعلية).\n'
               '• الموقع الجغرافي: يُستخدم فقط عند طلبك عرض الأماكن القريبة أو مشاركة موقعك في حالات الطوارئ (SOS)، ولا يتم تتبعك في الخلفية.\n'
-              '• المساعد الصوتي: يُستخدم الميكروفون فقط عند ضغطك على زر التحدث لتنفيذ أوامرك بالصوت دون الحاجة للكتابة.\n'
+              '• المساعد الصوتي: يُستخدم الميكروفون فقط أثناء جلسة المساعد التي تبدأها بنفسك، ويُرسَل صوتك مشفّراً إلى خدمة Google Gemini لفهم طلبك والرد عليه، ولا نحتفظ بأي تسجيل صوتي. تقدر تكتب بدل ما تتكلم، وتبلّغ عن أي رد غير مناسب.\n'
               '• الصور: تُرفع فقط عندما تختار إرفاق صورة مع بلاغ عن عائق أو اقتراح مكان أو تسجيل مكانك كصاحب منشأة.',
         ),
         _LegalSection(
@@ -111,7 +112,7 @@ class TermsOfUsePage extends StatelessWidget {
         _LegalSection(
           heading: '3. إخلاء مسؤولية الطوارئ (SOS)',
           body:
-              'ميزة الطوارئ تساعدك على الاتصال السريع بالأرقام الرسمية في مصر (الإسعاف 123، الشرطة 122، الحماية المدنية 180) ومشاركة موقعك الجغرافي مع مرافقك عبر واتساب أو الرسائل النصية.',
+              'ميزة الطوارئ تساعدك على مشاركة موقعك الجغرافي مع مرافقك أو جهات اتصال الطوارئ عبر واتساب أو الرسائل النصية، وعرض أقرب المستشفيات. ONEWAY تطبيق مستقل لا يمثل أي جهة حكومية ولا يغني عن الاتصال بخدمات الطوارئ الرسمية.',
         ),
         _LegalSection(
           heading: '4. محتوى المستخدمين: الممنوعات والإبلاغ والحظر',
@@ -968,11 +969,8 @@ class _SuggestPlacePageState extends State<SuggestPlacePage> {
                           },
                         ),
                         children: [
-                          TileLayer(
-                            urlTemplate: AppConstants.mapTileUrlTemplate,
-                            userAgentPackageName:
-                                AppConstants.mapUserAgentPackage,
-                          ),
+                          const OnewayMapTileLayer(),
+                          const OnewayMapAttribution(),
                           MarkerLayer(
                             markers: [
                               Marker(

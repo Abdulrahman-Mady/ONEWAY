@@ -1,3 +1,4 @@
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,6 +10,7 @@ import '/core/utils/arabic_normalizer.dart';
 import '/features/accessibility/accessibility_score.dart';
 import '/features/discovery/discovery_pages.dart' show PlaceDetailPage;
 import '/features/discovery/place_categories.dart';
+import '/features/discovery/place_share_service.dart';
 import '/features/discovery/places_repository.dart';
 import '/features/legal/legal_pages.dart' show SuggestPlacePage;
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -53,6 +55,9 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
   bool _parkingOnly = false;
   bool _verifiedOnly = false;
   _ExplorerSortMode _sortMode = _ExplorerSortMode.topAccess;
+  static const int _pageStep = 60;
+  int _loadedLimit = _pageStep;
+  bool _loadingMore = false;
   Future<List<PlacesRecord>>? _placesFuture;
 
   @override
@@ -60,7 +65,8 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
     super.initState();
     _applyInitialCategory(widget.initialCategory);
     if (widget.placesOverride == null) {
-      _placesFuture = PlacesRepository.instance.getVerifiedPlaces(limit: 50);
+      _placesFuture =
+          PlacesRepository.instance.getVerifiedPlaces(limit: _loadedLimit);
     }
     if (_selectedCategoryId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -272,7 +278,7 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
 
     return FutureBuilder<List<PlacesRecord>>(
       future: _placesFuture ??=
-          PlacesRepository.instance.getVerifiedPlaces(limit: 50),
+          PlacesRepository.instance.getVerifiedPlaces(limit: _loadedLimit),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return _buildScaffold(
@@ -294,7 +300,7 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
         return RefreshIndicator(
           onRefresh: () async {
             final refreshed = PlacesRepository.instance.getVerifiedPlaces(
-              limit: 50,
+              limit: _loadedLimit,
               forceRefresh: true,
             );
             setState(() => _placesFuture = refreshed);
@@ -309,6 +315,25 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
         );
       },
     );
+  }
+
+  Future<void> _loadMorePlaces() async {
+    if (_loadingMore || widget.placesOverride != null) return;
+    final nextLimit = _loadedLimit + _pageStep;
+    setState(() => _loadingMore = true);
+    try {
+      final expanded =
+          PlacesRepository.instance.getVerifiedPlaces(limit: nextLimit);
+      await expanded;
+      if (!mounted) return;
+      setState(() {
+        _loadedLimit = nextLimit;
+        _placesFuture = expanded;
+        _loadingMore = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   Widget _buildScaffold(
@@ -510,6 +535,32 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, index) {
+                            if (index == filtered.length) {
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 4, bottom: 16),
+                                child: Center(
+                                  child: OutlinedButton.icon(
+                                    onPressed:
+                                        _loadingMore ? null : _loadMorePlaces,
+                                    icon: _loadingMore
+                                        ? const SizedBox.square(
+                                            dimension: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(Icons.expand_more_rounded),
+                                    label: Text(
+                                      _loadingMore
+                                          ? S.t(context, 'جارٍ تحميل المزيد...',
+                                              'Loading more...')
+                                          : S.t(context, 'عرض المزيد من الأماكن',
+                                              'Load more places'),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
                             final place = filtered[index];
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 16),
@@ -526,7 +577,11 @@ class _PlaceExplorerPageState extends State<PlaceExplorerPage> {
                               ),
                             );
                           },
-                          childCount: filtered.length,
+                          childCount: filtered.length +
+                              (widget.placesOverride == null &&
+                                      places.length >= _loadedLimit
+                                  ? 1
+                                  : 0),
                         ),
                       ),
                     ),
@@ -1762,85 +1817,138 @@ class _ExplorerPlaceCard extends StatelessWidget {
                     Divider(height: 1, color: theme.divider),
                     const SizedBox(height: 10),
 
-                    // Footer: Accessibility Tier + Quick Directions + Details CTA
-                    Row(
+                    // Footer: Accessibility Tier + Quick Directions + WhatsApp Share + Details CTA
+                    // Uses Wrap so ultra-narrow 320px viewports at 1.3x+ text scale
+                    // never overflow horizontally while standard phones stay single-line.
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: tierTextColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${compat.levelLabel(context)} · ${compat.availableCount}/${compat.totalFeatures}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.labelMedium.copyWith(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: tierTextColor,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: tierTextColor,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                '${compat.levelLabel(context)} · ${compat.availableCount}/${compat.totalFeatures}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.labelMedium.copyWith(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: tierTextColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        if (place.hasLocation()) ...[
-                          const SizedBox(width: 8),
-                          Semantics(
-                            button: true,
-                            label: S.t(context, 'الاتجاهات', 'Directions'),
-                            child: Material(
-                              color: theme.surfaceVariant,
-                              borderRadius: BorderRadius.circular(10),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: () => _openDirections(context),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Icon(
-                                    Icons.directions_rounded,
-                                    size: 18,
-                                    color: theme.primary,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (place.hasLocation()) ...[
+                              Semantics(
+                                button: true,
+                                label: S.t(context, 'الاتجاهات', 'Directions'),
+                                child: Material(
+                                  color: theme.surfaceVariant,
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () => _openDirections(context),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Icon(
+                                        Icons.directions_rounded,
+                                        size: 18,
+                                        color: theme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Semantics(
+                              button: true,
+                              label: S.t(
+                                context,
+                                'ابعت تفاصيل الإتاحة لصاحبك/مرافقك',
+                                'Send accessibility details to a friend/companion',
+                              ),
+                              child: Tooltip(
+                                message: S.t(
+                                  context,
+                                  'ابعت تفاصيل الإتاحة لصاحبك/مرافقك',
+                                  'Send accessibility details to a friend/companion',
+                                ),
+                                child: Material(
+                                  color: const Color(0xFF0E7A46)
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () =>
+                                        PlaceShareService.shareFromContext(
+                                      context,
+                                      place,
+                                      source: 'explorer_card',
+                                    ),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(8),
+                                      child: FaIcon(
+                                        FontAwesomeIcons.whatsapp,
+                                        size: 18,
+                                        color: Color(0xFF0E7A46),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.primary,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                S.t(context, 'التفاصيل', 'Details'),
-                                style: theme.labelMedium.copyWith(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: theme.onPrimary,
-                                  height: 1.1,
-                                ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
                               ),
-                              const SizedBox(width: 3),
-                              Icon(
-                                isEn
-                                    ? Icons.chevron_right_rounded
-                                    : Icons.chevron_left_rounded,
-                                size: 16,
-                                color: theme.onPrimary,
+                              decoration: BoxDecoration(
+                                color: theme.primary,
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                            ],
-                          ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    S.t(context, 'التفاصيل', 'Details'),
+                                    style: theme.labelMedium.copyWith(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.onPrimary,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Icon(
+                                    isEn
+                                        ? Icons.chevron_right_rounded
+                                        : Icons.chevron_left_rounded,
+                                    size: 16,
+                                    color: theme.onPrimary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

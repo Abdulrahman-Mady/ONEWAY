@@ -11,9 +11,17 @@ class AppConstants {
   static const String taglineAr = 'اعرف المكان قبل ما تروح';
   static const String taglineEn = 'Know Before You Go';
 
-  // Official direct support & business channels
-  static const String supportEmail = 'bdalrhmnmady93@gmail.com';
-  static const String businessEmail = 'bdalrhmnmady93@gmail.com';
+  // Official direct support, business channels & web links
+  static const String supportEmail = 'support@onewayegypt.org';
+  static const String businessEmail = 'business@onewayegypt.org';
+  static const String officialWebsiteUrl = 'https://onewayegypt.org';
+  static const String placeShareBaseUrl = 'https://onewayegypt.org/place';
+  static const String customDeepLinkScheme = 'onewayegypt';
+  static const String googlePlayUrl =
+      'https://play.google.com/store/apps/details?id=com.onewayegypt.app';
+  static const String privacyPolicyUrl = 'https://onewayegypt.org/privacy-policy';
+  static const String termsOfUseUrl = 'https://onewayegypt.org/terms';
+  static const String deleteAccountUrl = 'https://onewayegypt.org/delete-account';
   static const String supportWhatsAppNumber = '01023266750';
   static const String supportWhatsAppIntl = '201023266750';
 
@@ -38,13 +46,24 @@ class AppConstants {
     'admin',
   ];
 
-  // Production-configurable Map Tile Server (supports MapTiler / Mapbox / Stadia via --dart-define)
+  // Production-configurable Map Tile Server (MapTiler primary + automatic OSM fallback + remote Firestore override)
   static const String mapTileUrlTemplate = String.fromEnvironment(
     'MAP_TILE_URL',
+    defaultValue:
+        'https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key=i7YZHoXI0SfAoIpTbJxB',
+  );
+  static const String mapDarkTileUrlTemplate = String.fromEnvironment(
+    'MAP_DARK_TILE_URL',
+    defaultValue:
+        'https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=i7YZHoXI0SfAoIpTbJxB',
+  );
+  static const String mapFallbackTileUrlTemplate = String.fromEnvironment(
+    'MAP_FALLBACK_TILE_URL',
     defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   );
   static const String mapUserAgentPackage = 'com.onewayegypt.app';
-  static const String mapAttributionText = '© OpenStreetMap contributors';
+  static const String mapAttributionText =
+      '© MapTiler © OpenStreetMap contributors';
 
   /// Opens the user's email client directly addressed to [supportEmail].
   static Future<bool> launchSupportEmail({

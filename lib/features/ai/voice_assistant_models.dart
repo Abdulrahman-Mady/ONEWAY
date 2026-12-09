@@ -29,6 +29,11 @@ enum AssistantActionType {
   openUrl,
   changeSetting,
   clearConversation,
+
+  /// Starts a guided voice flow; [AssistantAction.settingKey] names it
+  /// (report, review, suggestion, profile) and [AssistantAction.place] may
+  /// carry the place it is about.
+  startVoiceFlow,
 }
 
 /// Structured, executable action returned by either the local NLU engine or
@@ -195,8 +200,9 @@ class AssistantSession {
     this.mobilityType,
     this.userLat,
     this.userLng,
-    this.ttsRate = 0.45,
+    this.ttsRate = 0.49,
     this.conversationMode = false,
+    this.dialect = 'egyptian',
   });
 
   String localeCode;
@@ -205,6 +211,9 @@ class AssistantSession {
   double? userLng;
   double ttsRate;
   bool conversationMode;
+
+  /// How the smart assistant should talk: 'egyptian' or 'msa'.
+  String dialect;
 
   /// Last Gemini Interactions API turn ID (when cloud mode is active).
   String? lastInteractionId;
@@ -221,7 +230,49 @@ class AssistantSession {
   /// Compact history for multi-turn context (`[{'role': 'user'|'model', 'text': '...'}]`).
   final List<Map<String, String>> history = [];
 
+  /// Short-lived local cache of recent cloud responses keyed by normalized query
+  /// so repeating the same question or double-tapping a chip costs zero credits.
+  final Map<String, ({DateTime at, AIResponse response})> _responseCache = {};
+
   bool get isEnglish => localeCode == 'en';
+  bool get isEgyptian => dialect != 'msa';
+
+  /// Returns the most recent [maxEntries] messages (not the oldest!) trimmed
+  /// for tight token efficiency when calling the cloud assistant.
+  List<Map<String, String>> recentHistoryForCloud({int maxEntries = 6}) {
+    if (history.isEmpty) return const [];
+    final start =
+        history.length > maxEntries ? history.length - maxEntries : 0;
+    return history.sublist(start).map((entry) {
+      final text = (entry['text'] ?? '').trim();
+      return {
+        'role': entry['role'] ?? 'user',
+        'text': text.length > 180 ? text.substring(0, 180) : text,
+      };
+    }).toList();
+  }
+
+  /// Looks up a fresh cached response (5-minute TTL) for [cacheKey].
+  AIResponse? getCachedResponse(
+    String cacheKey, {
+    Duration ttl = const Duration(minutes: 5),
+  }) {
+    final hit = _responseCache[cacheKey];
+    if (hit == null) return null;
+    if (DateTime.now().difference(hit.at) > ttl) {
+      _responseCache.remove(cacheKey);
+      return null;
+    }
+    return hit.response;
+  }
+
+  /// Stores a cacheable response locally (bounded to 24 entries).
+  void cacheResponse(String cacheKey, AIResponse response) {
+    if (_responseCache.length >= 24) {
+      _responseCache.remove(_responseCache.keys.first);
+    }
+    _responseCache[cacheKey] = (at: DateTime.now(), response: response);
+  }
 
   void recordTurn(String userText, AIResponse response) {
     history.add({'role': 'user', 'text': userText});
@@ -246,6 +297,7 @@ class AssistantSession {
 
   void clear() {
     history.clear();
+    _responseCache.clear();
     lastPlaces = [];
     lastFocusedPlace = null;
     lastResponse = null;

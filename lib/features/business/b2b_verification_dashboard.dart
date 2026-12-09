@@ -597,8 +597,8 @@ class _B2bVerificationDashboardViewState
       (
         S.t(context, '4. شارة "موثق" مع دليل ميداني',
             '4. Verified Badge + Evidence'),
-        S.t(context, 'تظهر للعملاء مرتبطة بحقل verification_evidence',
-            'Published with verification_evidence for full trust'),
+        S.t(context, 'تظهر للعملاء مع شارة «تم التحقق ميدانياً»',
+            'Shown to visitors with the field-verified badge'),
       ),
     ];
 

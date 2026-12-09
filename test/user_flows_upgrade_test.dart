@@ -96,6 +96,17 @@ void main() {
       expect(find.byKey(const Key('register_phone_field')), findsOneWidget);
       expect(find.byKey(const Key('register_confirm_password_field')),
           findsOneWidget);
+      expect(find.byKey(const Key('register_mobility_field')), findsOneWidget);
+
+      // Governorate, gender, birth date and address are optional and live in
+      // a section that is collapsed by default so signup stays short.
+      expect(find.byKey(const Key('register_gender_field')), findsNothing);
+      final optionalSection = find.text(
+          'بيانات إضافية اختيارية (المحافظة، النوع، تاريخ الميلاد)');
+      await tester.ensureVisible(optionalSection);
+      await tester.tap(optionalSection);
+      await tester.pumpAndSettle();
+
       expect(find.byKey(const Key('register_gender_field')), findsOneWidget);
       expect(find.byKey(const Key('register_birthdate_field')), findsOneWidget);
       expect(

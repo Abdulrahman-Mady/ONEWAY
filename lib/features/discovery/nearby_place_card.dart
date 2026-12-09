@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,6 +9,7 @@ import '/core/analytics/analytics_service.dart';
 import '/features/accessibility/accessibility_score.dart';
 import '/features/discovery/discovery_pages.dart' show PlaceDetailPage;
 import '/features/discovery/place_card_info.dart';
+import '/features/discovery/place_share_service.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 
 /// Card of the home screen's "nearby places" row: photo with distance,
@@ -331,7 +333,7 @@ class NearbyPlaceCard extends StatelessWidget {
                             ),
                           ),
                           if (hasPhone) ...[
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             IconButton.filledTonal(
                               tooltip: 'اتصال',
                               visualDensity: VisualDensity.compact,
@@ -339,6 +341,25 @@ class NearbyPlaceCard extends StatelessWidget {
                               icon: const Icon(Icons.call_rounded, size: 18),
                             ),
                           ],
+                          const SizedBox(width: 6),
+                          IconButton.filledTonal(
+                            tooltip: 'ابعت تفاصيل الإتاحة لصاحبك/مرافقك',
+                            visualDensity: VisualDensity.compact,
+                            style: IconButton.styleFrom(
+                              backgroundColor:
+                                  const Color(0xFF0E7A46).withValues(alpha: 0.14),
+                              foregroundColor: const Color(0xFF0E7A46),
+                            ),
+                            onPressed: () => PlaceShareService.shareFromContext(
+                              context,
+                              place,
+                              source: 'nearby_card',
+                            ),
+                            icon: const FaIcon(
+                              FontAwesomeIcons.whatsapp,
+                              size: 17,
+                            ),
+                          ),
                         ],
                       ),
                     ],

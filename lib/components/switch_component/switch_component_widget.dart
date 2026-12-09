@@ -114,7 +114,7 @@ class _CustomSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(toggled: active, button: true, child: GestureDetector(
       onTap: () => onChanged(!active),
       child: AnimatedContainer(
         duration: theme.designToken.animation.normal,
@@ -147,6 +147,6 @@ class _CustomSwitch extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }

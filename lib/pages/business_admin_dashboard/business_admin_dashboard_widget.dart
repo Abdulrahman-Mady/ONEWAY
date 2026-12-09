@@ -11,7 +11,6 @@ import '/core/constants/app_constants.dart';
 import '/features/business/b2b_portal_models.dart';
 import '/features/business/b2b_verification_dashboard.dart';
 import '/features/discovery/discovery_pages.dart' show PlaceDetailPage;
-import '/features/discovery/places_repository.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/l10n/app_strings.dart';
@@ -147,6 +146,7 @@ class _BusinessAdminDashboardWidgetState
                           ),
                         ),
                         IconButton(
+                          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () => Navigator.pop(sheetCtx),
                         ),
@@ -370,31 +370,11 @@ class _BusinessAdminDashboardWidgetState
                                   currentStatus: business.status,
                                 );
 
-                                // Also sync safe non-verification fields onto the published place if already linked & owner role is active
-                                if (ok &&
-                                    linked != null &&
-                                    currentUserDocument?.role ==
-                                        'businessOwner') {
-                                  try {
-                                    await linked.reference.update({
-                                      'name': nameCtrl.text.trim(),
-                                      'category': selectedCategory,
-                                      'phone_number': phoneCtrl.text.trim(),
-                                      'description': descCtrl.text.trim(),
-                                      'address': addressCtrl.text.trim(),
-                                      'city': cityCtrl.text.trim(),
-                                      'governorate': govCtrl.text.trim(),
-                                      'opening_hours': hoursCtrl.text.trim(),
-                                      'website': webCtrl.text.trim(),
-                                      if (finalPhoto.isNotEmpty)
-                                        'photo_url': finalPhoto,
-                                      'accessibility_features': a11yMap,
-                                      'updated_at':
-                                          FieldValue.serverTimestamp(),
-                                    });
-                                    PlacesRepository.instance.invalidateCache();
-                                  } catch (_) {}
-                                }
+                                // The published place is not written here:
+                                // owner edits stay on the business document
+                                // (has_pending_edits) until an admin reviews
+                                // and approves them, so accessibility details
+                                // shown to users are always checked first.
 
                                 if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                                 if (context.mounted) {
@@ -402,7 +382,7 @@ class _BusinessAdminDashboardWidgetState
                                     SnackBar(
                                       content: Text(
                                         ok
-                                            ? 'تم حفظ تعديلات مكانك بنجاح وإشعار الإدارة ✓'
+                                            ? 'تم حفظ تعديلاتك وإرسالها للمراجعة ✓ ستظهر على صفحة المكان بعد موافقة فريق ONEWAY.'
                                             : 'تعذر حفظ التعديلات حالياً.',
                                       ),
                                       backgroundColor:

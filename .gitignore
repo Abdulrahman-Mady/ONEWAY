@@ -53,3 +53,6 @@ Thumbs.db
 .claude/
 ndk-install*.log
 app-launch*.png
+
+# Firebase Functions local secrets (emulator)
+.secret.local

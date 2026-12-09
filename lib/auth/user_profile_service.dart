@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import '/backend/backend.dart';
 import '/auth/firebase_auth/auth_util.dart';
-import '/core/constants/profile_options.dart';
 import '/core/network/connectivity_service.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -163,28 +162,17 @@ class UserProfileService {
     );
   }
 
-  /// Check if profile is complete (requires ALL personal profile fields shown
-  /// in User Profile: Full Name, Egyptian Phone, Gender, Birth Date,
-  /// Governorate, Detailed Address, and Mobility Profile).
+  /// Check if profile has the minimum essentials needed to personalize
+  /// accessibility scores: Display Name and Mobility Profile.
+  /// Extra details (phone, gender, birth date, governorate, address) are
+  /// optional so new users aren't blocked by a 7-field form before browsing.
   bool isProfileComplete(UsersRecord? profile) {
     if (profile == null) return false;
     final data = profile.snapshotData;
     final name = profile.displayName.trim();
-    final phone = profile.phoneNumber.trim();
-    final gov = (data['governorate'] as String?)?.trim() ?? '';
-    final address = (data['address'] as String?)?.trim() ?? '';
-    final gender = (data['gender'] as String?)?.trim() ?? '';
-    final birthDate = ProfileOptions.parseBirthDate(data['birth_date']);
     final mobility = (data['mobility_type'] as String?)?.trim() ?? '';
 
-    return name.length >= 2 &&
-        ProfileOptions.isValidEgyptianPhone(phone) &&
-        gov.isNotEmpty &&
-        address.length >= 3 &&
-        gender.isNotEmpty &&
-        gender != 'غير محدد' &&
-        birthDate != null &&
-        mobility.isNotEmpty;
+    return name.length >= 2 && mobility.isNotEmpty;
   }
 
   /// Get missing required fields for profile completion
@@ -193,30 +181,11 @@ class UserProfileService {
     if (profile == null) {
       return [
         'displayName',
-        'phoneNumber',
-        'gender',
-        'birth_date',
-        'governorate',
-        'address',
         'mobility_type',
       ];
     }
     final data = profile.snapshotData;
     if (profile.displayName.trim().length < 2) missing.add('displayName');
-    if (!ProfileOptions.isValidEgyptianPhone(profile.phoneNumber.trim())) {
-      missing.add('phoneNumber');
-    }
-    final gender = (data['gender'] as String?)?.trim() ?? '';
-    if (gender.isEmpty || gender == 'غير محدد') missing.add('gender');
-    if (ProfileOptions.parseBirthDate(data['birth_date']) == null) {
-      missing.add('birth_date');
-    }
-    if (((data['governorate'] as String?)?.trim() ?? '').isEmpty) {
-      missing.add('governorate');
-    }
-    if (((data['address'] as String?)?.trim() ?? '').length < 3) {
-      missing.add('address');
-    }
     if (((data['mobility_type'] as String?)?.trim() ?? '').isEmpty) {
       missing.add('mobility_type');
     }

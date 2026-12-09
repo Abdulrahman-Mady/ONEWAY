@@ -291,6 +291,7 @@ class _ReportCard extends StatelessWidget {
       'review' => (Icons.rate_review_outlined, 'تقييم'),
       'user' => (Icons.person_outline, 'مستخدم'),
       'place' => (Icons.place_outlined, 'محتوى مكان'),
+      'aiResponse' => (Icons.smart_toy_outlined, 'رد المساعد الذكي'),
       _ => (Icons.help_outline, type),
     };
 
@@ -388,6 +389,11 @@ class _ReportCard extends StatelessWidget {
                   'راجع صور وبيانات المكان من تبويب "الأماكن"، ثم سجّل البلاغ كمُعالَج.',
                   style: theme.textTheme.bodySmall,
                 ),
+              if (type == 'aiResponse')
+                Text(
+                  'رد من المساعد الذكي أبلغ عنه مستخدم. راجع النص أعلاه، وعدّل تعليمات المساعد لو لزم، ثم سجّل البلاغ كمُعالَج.',
+                  style: theme.textTheme.bodySmall,
+                ),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -406,7 +412,7 @@ class _ReportCard extends StatelessWidget {
                       label: Text('إيقاف الكاتب عن النشر',
                           style: TextStyle(color: scheme.error)),
                     ),
-                  if (type == 'place')
+                  if (type == 'place' || type == 'aiResponse')
                     FilledButton.icon(
                       onPressed: busy ? null : () => onMarkHandled(id),
                       icon: const Icon(Icons.task_alt_rounded, size: 18),

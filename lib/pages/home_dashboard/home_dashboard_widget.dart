@@ -1,4 +1,8 @@
+import 'package:provider/provider.dart';
+import '/features/voice/simple_home_view.dart';
+import '/features/voice/voice_tour.dart';
 import '/auth/firebase_auth/auth_util.dart';
+import '/core/constants/feature_flags.dart';
 import '/backend/schema/places_record.dart';
 import '/features/discovery/nearby_place_card.dart';
 import '/features/discovery/places_repository.dart';
@@ -77,6 +81,10 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
     HomeTourController.instance.replayNonce.addListener(_onReplayTourRequested);
     _checkVerificationStatus();
     _nearbyPlacesFuture = _loadNearbyPlaces();
+    // First visit: a short spoken tour for people who cannot read the screen.
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) VoiceTour.playOnceIfNew();
+    });
   }
 
   void _onReplayTourRequested() {
@@ -146,11 +154,11 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
           icon: Icons.emergency_rounded,
           highlightRadius: 20,
           titleAr: 'الطوارئ السريعة (SOS)',
-          titleEn: 'Emergency SOS & Hotlines',
+          titleEn: 'Emergency SOS',
           descriptionAr:
-              'اتصال مباشر بأرقام الطوارئ الرسمية في مصر (الإسعاف 123، الشرطة 122، المجلس القومي 15044) مع إرسال موقعك الجغرافي لمرافقك بضغطة واحدة.',
+              'أرسل موقعك الجغرافي لمرافقك أو جهات اتصال الطوارئ بضغطة واحدة، واعثر على أقرب المستشفيات.',
           descriptionEn:
-              'Instant access to official Egyptian emergency hotlines and 1-tap GPS location sharing with your trusted companion.',
+              '1-tap GPS location sharing with your trusted companions, plus the nearest hospitals.',
         ),
         SpotlightTourStep(
           id: 'bottom_nav',
@@ -206,8 +214,16 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
 
   Future<void> _checkVerificationStatus() async {
     try {
-      // Enforce mandatory email confirmation & complete personal profile before
-      // staying on HomeDashboard (even if navigated directly via /home).
+      // Guest browse mode: let signed-out visitors explore places & maps
+      // freely without bouncing them back to /login.
+      if (!loggedIn) {
+        if (mounted && _showVerificationBanner) {
+          setState(() => _showVerificationBanner = false);
+        }
+        return;
+      }
+      // Enforce mandatory email confirmation & essentials profile completion
+      // for signed-in users before staying on HomeDashboard.
       final requiredRoute = await AuthRouter.instance.determineRoute();
       if (!mounted) return;
       if (requiredRoute.route == '/verify-account' ||
@@ -243,6 +259,9 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
+    if (context.select<FFAppState, bool>((s) => s.simpleMode)) {
+      return const SimpleHomeView();
+    }
 
     return Stack(
       children: [
@@ -291,7 +310,8 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
                               const SizedBox(height: 24),
                               _buildNearbyPlacesSection(theme),
                               const SizedBox(height: 20),
-                              _buildEgyptGuideCard(theme),
+                              if (FeatureFlags.governmentInfo)
+                                _buildEgyptGuideCard(theme),
                               const SizedBox(height: 20),
                               _buildCommunityCTA(theme),
                               const SizedBox(height: 20),
@@ -451,19 +471,46 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget>
                             lightText: true,
                           ),
                         ),
-                        _HeroActionButton(
-                          icon: Icons.notifications_none_rounded,
-                          tooltip: S.t(context, 'الإشعارات', 'Notifications'),
-                          onTap: () => context
-                              .pushNamed(NotificationsPageWidget.routeName),
-                        ),
-                        const SizedBox(width: 8),
-                        _HeroActionButton(
-                          icon: Icons.settings_outlined,
-                          tooltip: S.t(context, 'الإعدادات', 'Settings'),
-                          onTap: () =>
-                              context.pushNamed(SettingsPageWidget.routeName),
-                        ),
+                        if (loggedIn) ...[
+                          _HeroActionButton(
+                            icon: Icons.notifications_none_rounded,
+                            tooltip: S.t(context, 'الإشعارات', 'Notifications'),
+                            onTap: () => context
+                                .pushNamed(NotificationsPageWidget.routeName),
+                          ),
+                          const SizedBox(width: 8),
+                          _HeroActionButton(
+                            icon: Icons.settings_outlined,
+                            tooltip: S.t(context, 'الإعدادات', 'Settings'),
+                            onTap: () =>
+                                context.pushNamed(SettingsPageWidget.routeName),
+                          ),
+                        ] else ...[
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: theme.primary,
+                              foregroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                            ),
+                            onPressed: () => context
+                                .goNamed(AuthenticationWidget.routeName),
+                            icon: const Icon(Icons.login_rounded, size: 16),
+                            label: Text(
+                              S.t(context, 'تسجيل الدخول', 'Sign In'),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     SizedBox(
@@ -1393,8 +1440,8 @@ class _SearchBar extends StatelessWidget {
               GestureDetector(
                 onTap: onMicTap,
                 child: Container(
-                  width: 42,
-                  height: 42,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: theme.primary,
                     shape: BoxShape.circle,
@@ -1410,6 +1457,7 @@ class _SearchBar extends StatelessWidget {
                     Icons.mic_rounded,
                     color: Colors.white,
                     size: 22,
+                    semanticLabel: 'المساعد الصوتي',
                   ),
                 ),
               ),

@@ -800,6 +800,7 @@ class _ReportClarificationSheetState extends State<ReportClarificationSheet> {
                     ),
                   ),
                   IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: _saving ? null : () => Navigator.pop(context),
                   ),

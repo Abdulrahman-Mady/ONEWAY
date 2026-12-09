@@ -50,12 +50,20 @@
         <key>CFBundleTypeRole</key>
         <string>Editor</string>
         <key>CFBundleURLName</key>
-        <string>onewayegypt.com</string>
+        <string>onewayegypt.org</string>
         <key>CFBundleURLSchemes</key>
         <array>
         <string>onewayegypt</string>
         </array>
         </dict>
+    </array>
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>whatsapp</string>
+        <string>https</string>
+        <string>tel</string>
+        <string>sms</string>
+        <string>mailto</string>
     </array>
     <key>FlutterDeepLinkingEnabled</key>
     <true/>

@@ -235,7 +235,7 @@ class _ButtonWidgetState extends State<ButtonWidget>
       ),
     );
 
-    return GestureDetector(
+    return Semantics(button: true, enabled: !disabled, child: GestureDetector(
       onTapDown: _handleTapDown,
       onTapUp: _handleTapUp,
       onTapCancel: _handleTapCancel,
@@ -245,7 +245,7 @@ class _ButtonWidgetState extends State<ButtonWidget>
         duration: theme.designToken.animation.fast,
         child: buttonChild,
       ),
-    );
+    ));
   }
 
   Widget _buildLoadingIndicator(Color color, double size) {

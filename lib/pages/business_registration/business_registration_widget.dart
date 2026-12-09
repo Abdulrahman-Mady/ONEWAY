@@ -10,7 +10,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/components/button/button_widget.dart';
 import '/core/analytics/analytics_service.dart';
-import '/core/constants/app_constants.dart';
+import '/core/maps/oneway_map_tile_layer.dart';
 import '/core/constants/profile_options.dart';
 import '/core/network/connectivity_service.dart';
 import '/features/discovery/discovery_pages.dart' show PlaceDetailPage;
@@ -943,6 +943,7 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
                               : Icons.arrow_forward_rounded,
                           color: Colors.white,
                           size: 22,
+                          semanticLabel: isEn ? 'Back' : 'رجوع',
                         ),
                       ),
                     ),
@@ -1504,6 +1505,7 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
                 prefixIcon: Icon(Icons.lock_outline_rounded,
                     color: theme.primary, size: 22),
                 suffixIcon: IconButton(
+                  tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
                   icon: Icon(
                     _ownerPasswordVisible
                         ? Icons.visibility_outlined
@@ -1536,6 +1538,7 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
                   prefixIcon: Icon(Icons.lock_outline_rounded,
                       color: theme.primary, size: 22),
                   suffixIcon: IconButton(
+                    tooltip: FFAppState().isEnglish ? 'Show or hide password' : 'إظهار أو إخفاء كلمة السر',
                     icon: Icon(
                       _ownerConfirmPasswordVisible
                           ? Icons.visibility_outlined
@@ -1725,10 +1728,8 @@ class _BusinessRegistrationWidgetState extends State<BusinessRegistrationWidget>
                   },
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate: AppConstants.mapTileUrlTemplate,
-                    userAgentPackageName: AppConstants.mapUserAgentPackage,
-                  ),
+                  const OnewayMapTileLayer(),
+                  const OnewayMapAttribution(),
                   MarkerLayer(
                     markers: [
                       Marker(

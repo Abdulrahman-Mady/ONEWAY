@@ -2,6 +2,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/schema/emergency_contacts_record.dart';
 import '/core/analytics/analytics_service.dart';
 import '/features/emergency/emergency_service.dart';
+import '/core/constants/feature_flags.dart';
 import '/features/guide/official_sources.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -405,46 +406,49 @@ class _EmergencySOSWidgetState extends State<EmergencySOSWidget> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Official emergency numbers
-                    _SectionHeader(title: 'أرقام الطوارئ الرسمية', theme: theme),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: _officialNumbers
-                          .map(
-                            (n) => Expanded(
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 4),
-                                child: _OfficialNumberCard(
-                                  name: n.name,
-                                  number: n.number,
-                                  icon: n.icon,
-                                  onTap: () => _callNumber(n.number),
-                                  theme: theme,
+                    // Official emergency numbers (government info, hidden: FeatureFlags)
+                    if (FeatureFlags.governmentInfo) ...[
+                      _SectionHeader(title: 'أرقام الطوارئ الرسمية', theme: theme),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: _officialNumbers
+                            .map(
+                              (n) => Expanded(
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  child: _OfficialNumberCard(
+                                    name: n.name,
+                                    number: n.number,
+                                    icon: n.icon,
+                                    onTap: () => _callNumber(n.number),
+                                    theme: theme,
+                                  ),
                                 ),
                               ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    const SizedBox(height: 10),
-                    // Official sources of the numbers (Play Misleading Claims policy).
-                    const OfficialSourceLinks(
-                      sources: [OfficialSource.mohp, OfficialSource.moi],
-                    ),
+                            )
+                            .toList(),
+                      ),
+                      const SizedBox(height: 10),
+                      // Official sources of the numbers (Play Misleading Claims policy).
+                      const OfficialSourceLinks(
+                        sources: [OfficialSource.mohp, OfficialSource.moi],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        S.t(
+                          context,
+                          'ONEWAY تطبيق مستقل ولا يمثل أي جهة حكومية؛ الأرقام اختصارات للاتصال فقط.',
+                          'ONEWAY is independent and does not represent any government entity; numbers are call shortcuts only.',
+                        ),
+                        style: theme.bodySmall.copyWith(
+                          fontSize: 11.5,
+                          color: theme.secondaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                    ],
                     const SizedBox(height: 4),
-                    Text(
-                      S.t(
-                        context,
-                        'ONEWAY تطبيق مستقل ولا يمثل أي جهة حكومية؛ الأرقام اختصارات للاتصال فقط.',
-                        'ONEWAY is independent and does not represent any government entity; numbers are call shortcuts only.',
-                      ),
-                      style: theme.bodySmall.copyWith(
-                        fontSize: 11.5,
-                        color: theme.secondaryText,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
 
                     // Emergency Contacts (real, Firestore-backed)
                     _SectionHeader(
@@ -552,14 +556,14 @@ class _SOSActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
-    return Material(
+    return Semantics(button: true, label: 'رجوع', excludeSemantics: true, child: Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          width: 40,
-          height: 40,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: theme.onError.withValues(alpha: 0.15),
             shape: BoxShape.circle,
@@ -568,7 +572,7 @@ class _SOSActionButton extends StatelessWidget {
           child: Icon(icon, color: theme.onError, size: 22),
         ),
       ),
-    );
+    ));
   }
 }
 
